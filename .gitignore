@@ -1,0 +1,32 @@
+# Gradle / ‘build’
+.gradle/
+build/
+out/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.iws
+.vscode/
+
+# Segredos e configuração local (nunca versionar)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+application-local.yml
+application-local.properties
+secrets/
+
+# ‘Logs’ e temporários
+*.log
+logs/
+*.tmp
+hs_err_pid*
+
+# SO
+.DS_Store
+Thumbs.db
