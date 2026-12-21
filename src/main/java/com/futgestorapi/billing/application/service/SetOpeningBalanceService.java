@@ -19,9 +19,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Saldo inicial de um membro na data de corte do grupo. Dívida vira uma cobrança no mês anterior ao corte, com
@@ -70,7 +67,7 @@ public class SetOpeningBalanceService implements SetOpeningBalanceUseCase {
 
         List<Charge> charges = listChargesPort.findByGroupAndMember(command.groupId(), command.memberId());
         List<LedgerEntry> entries = listLedgerEntriesPort.findByGroupAndMember(command.groupId(), command.memberId());
-        if (hasOpeningBalance(charges, entries)) {
+        if (OpeningBalanceRules.hasOpeningBalance(charges, entries)) {
             throw new BusinessRuleException("OPENING_BALANCE_ALREADY_SET",
                     "Este membro já tem saldo inicial. Corrija com estorno ou pagamento, não com novo saldo.");
         }
@@ -83,10 +80,8 @@ public class SetOpeningBalanceService implements SetOpeningBalanceUseCase {
 
     private SetOpeningBalanceResult registerDebt(
             SetOpeningBalanceCommand command, BigDecimal amount, String note, List<Charge> charges) {
-        YearMonth month = YearMonth.from(command.cutoffDate()).minusMonths(1);
-        boolean monthAlreadyBilled = charges.stream()
-                .anyMatch(charge -> charge.adjustsChargeId() == null && charge.month().equals(month));
-        if (monthAlreadyBilled) {
+        YearMonth month = OpeningBalanceRules.referenceMonth(command.cutoffDate());
+        if (OpeningBalanceRules.monthAlreadyBilled(charges, month)) {
             throw new BusinessRuleException("OPENING_MONTH_ALREADY_BILLED",
                     "O membro já tem cobrança no mês anterior ao corte (" + month + ").");
         }
@@ -105,17 +100,5 @@ public class SetOpeningBalanceService implements SetOpeningBalanceUseCase {
         return new SetOpeningBalanceResult(
                 command.memberId(), OpeningBalanceType.CREDIT, amount, null, entry.id().value(), null,
                 command.cutoffDate());
-    }
-
-    private static boolean hasOpeningBalance(List<Charge> charges, List<LedgerEntry> entries) {
-        boolean openingCharge = charges.stream().anyMatch(Charge::isOpeningBalance);
-        Set<UUID> reversed = entries.stream()
-                .filter(entry -> entry.kind() == LedgerEntryKind.REVERSAL)
-                .map(LedgerEntry::reversesEntryId)
-                .collect(Collectors.toSet());
-        boolean openingCredit = entries.stream()
-                .anyMatch(entry -> entry.kind() == LedgerEntryKind.OPENING_CREDIT
-                        && !reversed.contains(entry.id().value()));
-        return openingCharge || openingCredit;
     }
 }
