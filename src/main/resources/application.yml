@@ -5,8 +5,8 @@ spring:
     default: dev
   datasource:
     url: ${DB_URL}
-    username: ${DB_USER:futgestor}
-    password: ${DB_PASSWORD:AnaDalva@01}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:
