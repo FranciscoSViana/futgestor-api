@@ -1,0 +1,139 @@
+package com.futgestorapi.billing.domain.model;
+
+import com.futgestorapi.billing.domain.exception.InvalidChargeDataException;
+import com.futgestorapi.billing.domain.exception.InvalidChargeStateException;
+import com.futgestorapi.shared.domain.model.GroupId;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Cobrança de um membro em um mês. Cobrança com qualquer pagamento nunca tem as linhas alteradas: uma diferença
+ * vira uma cobrança de ajuste ({@code adjustsChargeId} preenchido), que só tem linhas do tipo ajuste.
+ */
+public record Charge(
+        ChargeId id,
+        GroupId groupId,
+        UUID memberId,
+        YearMonth month,
+        LocalDate dueDate,
+        List<ChargeLine> lines,
+        BigDecimal paidAmount,
+        boolean cancelled,
+        ChargeId adjustsChargeId) {
+
+    public Charge {
+        if (id == null || groupId == null || memberId == null || month == null || dueDate == null) {
+            throw new InvalidChargeDataException("A cobrança exige id, grupo, membro, mês e vencimento");
+        }
+        if (lines == null || lines.isEmpty()) {
+            throw new InvalidChargeDataException("A cobrança precisa de ao menos uma linha");
+        }
+        lines = List.copyOf(lines);
+        if (paidAmount == null || paidAmount.signum() < 0) {
+            throw new InvalidChargeDataException("O valor pago não pode ser negativo");
+        }
+        paidAmount = paidAmount.setScale(2, RoundingMode.HALF_UP);
+        boolean onlyAdjustments = lines.stream().allMatch(line -> line.kind() == ChargeKind.ADJUSTMENT);
+        boolean anyAdjustment = lines.stream().anyMatch(line -> line.kind() == ChargeKind.ADJUSTMENT);
+        if (adjustsChargeId != null && !onlyAdjustments) {
+            throw new InvalidChargeDataException("Cobrança de ajuste só pode ter linhas de ajuste");
+        }
+        if (adjustsChargeId == null && anyAdjustment) {
+            throw new InvalidChargeDataException("Linha de ajuste exige cobrança de ajuste ligada à original");
+        }
+    }
+
+    public static Charge issue(
+            GroupId groupId, UUID memberId, YearMonth month, LocalDate dueDate, List<ChargeLine> lines) {
+        return new Charge(ChargeId.newId(), groupId, memberId, month, dueDate, lines, BigDecimal.ZERO, false, null);
+    }
+
+    /**
+     * Cobrança da diferença de uma cobrança já paga (total ou parcialmente), a pedido do gestor.
+     */
+    public static Charge adjustmentFor(Charge original, String description, BigDecimal difference, LocalDate dueDate) {
+        if (original.cancelled()) {
+            throw new InvalidChargeStateException("Não é possível ajustar uma cobrança cancelada");
+        }
+        if (original.adjustsChargeId() != null) {
+            throw new InvalidChargeStateException("Não é possível ajustar uma cobrança de ajuste");
+        }
+        if (difference == null || difference.signum() <= 0) {
+            throw new InvalidChargeDataException("A diferença a cobrar deve ser positiva");
+        }
+        return new Charge(
+                ChargeId.newId(),
+                original.groupId(),
+                original.memberId(),
+                original.month(),
+                dueDate,
+                List.of(ChargeLine.adjustment(description, difference)),
+                BigDecimal.ZERO,
+                false,
+                original.id());
+    }
+
+    public BigDecimal total() {
+        return lines.stream().map(ChargeLine::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public BigDecimal outstanding() {
+        BigDecimal remaining = total().subtract(paidAmount);
+        return remaining.signum() < 0 ? BigDecimal.ZERO.setScale(2) : remaining;
+    }
+
+    public boolean hasAnyPayment() {
+        return paidAmount.signum() > 0;
+    }
+
+    public ChargeStatus status() {
+        if (cancelled) {
+            return ChargeStatus.CANCELLED;
+        }
+        if (!hasAnyPayment()) {
+            return ChargeStatus.OPEN;
+        }
+        return paidAmount.compareTo(total()) >= 0 ? ChargeStatus.PAID : ChargeStatus.PARTIALLY_PAID;
+    }
+
+    /**
+     * Recalcula as linhas. Só vale para cobrança sem pagamento e que não seja de ajuste.
+     */
+    public Charge replaceLines(List<ChargeLine> newLines) {
+        if (cancelled) {
+            throw new InvalidChargeStateException("Cobrança cancelada não pode ser recalculada");
+        }
+        if (hasAnyPayment()) {
+            throw new InvalidChargeStateException("Cobrança com pagamento não pode ter as linhas alteradas");
+        }
+        if (adjustsChargeId != null) {
+            throw new InvalidChargeStateException("Cobrança de ajuste não é recalculada");
+        }
+        return new Charge(id, groupId, memberId, month, dueDate, newLines, paidAmount, false, null);
+    }
+
+    public Charge changeDueDate(LocalDate newDueDate) {
+        if (cancelled) {
+            throw new InvalidChargeStateException("Cobrança cancelada não tem vencimento a alterar");
+        }
+        if (status() == ChargeStatus.PAID) {
+            throw new InvalidChargeStateException("Cobrança já paga não tem vencimento a alterar");
+        }
+        return new Charge(id, groupId, memberId, month, newDueDate, lines, paidAmount, false, adjustsChargeId);
+    }
+
+    public Charge cancel() {
+        if (cancelled) {
+            throw new InvalidChargeStateException("A cobrança já está cancelada");
+        }
+        if (hasAnyPayment()) {
+            throw new InvalidChargeStateException("Cobrança com pagamento não pode ser cancelada");
+        }
+        return new Charge(id, groupId, memberId, month, dueDate, lines, paidAmount, true, adjustsChargeId);
+    }
+}

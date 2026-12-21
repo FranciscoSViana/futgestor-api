@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.time.format.DateTimeParseException;
 import java.util.Map;
 
 /**
@@ -66,6 +67,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleConstraintViolation(ConstraintViolationException exception) {
         return problem(HttpStatus.BAD_REQUEST, "Dados inválidos",
                 "Um ou mais campos são inválidos.", "VALIDATION_ERROR");
+    }
+
+    @ExceptionHandler(DateTimeParseException.class)
+    public ProblemDetail handleUnparseableDate(DateTimeParseException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Dados inválidos",
+                "Valor de data ou mês inválido.", "VALIDATION_ERROR");
     }
 
     @ExceptionHandler(AuthenticationException.class)
