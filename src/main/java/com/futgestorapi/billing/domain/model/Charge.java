@@ -136,4 +136,36 @@ public record Charge(
         }
         return new Charge(id, groupId, memberId, month, dueDate, lines, paidAmount, true, adjustsChargeId);
     }
+
+    /**
+     * Aplica um pagamento até o saldo da cobrança. Nunca ultrapassa o total: o excedente é crédito do membro.
+     */
+    public Charge applyPayment(BigDecimal amount) {
+        if (cancelled) {
+            throw new InvalidChargeStateException("Cobrança cancelada não recebe pagamento");
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new InvalidChargeDataException("O pagamento deve ser positivo");
+        }
+        if (amount.compareTo(outstanding()) > 0) {
+            throw new InvalidChargeDataException("O pagamento excede o saldo da cobrança");
+        }
+        return new Charge(id, groupId, memberId, month, dueDate, lines, paidAmount.add(amount), false, adjustsChargeId);
+    }
+
+    /**
+     * Desfaz parte do valor pago (estorno). Não pode estornar mais do que foi pago.
+     */
+    public Charge reversePayment(BigDecimal amount) {
+        if (cancelled) {
+            throw new InvalidChargeStateException("Cobrança cancelada não tem pagamento a estornar");
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new InvalidChargeDataException("O estorno deve ser positivo");
+        }
+        if (amount.compareTo(paidAmount) > 0) {
+            throw new InvalidChargeDataException("O estorno excede o valor pago da cobrança");
+        }
+        return new Charge(id, groupId, memberId, month, dueDate, lines, paidAmount.subtract(amount), false, adjustsChargeId);
+    }
 }

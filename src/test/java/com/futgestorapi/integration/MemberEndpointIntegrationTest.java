@@ -43,12 +43,16 @@ class MemberEndpointIntegrationTest {
 
     @Autowired
     private WebApplicationContext context;
+
     @Autowired
     private JdbcTemplate jdbc;
+
     @Autowired
     private SaveUserPort saveUserPort;
+
     @Autowired
     private SaveMembershipPort saveMembershipPort;
+
     @Autowired
     private PasswordHasherPort passwordHasherPort;
 

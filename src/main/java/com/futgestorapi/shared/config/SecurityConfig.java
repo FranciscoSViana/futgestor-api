@@ -34,6 +34,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private static final String[] PUBLIC_PATHS = {"/api/v1/public/**", "/api/v1/auth/login"};
+    private static final String INTERNAL_PATH = "/api/v1/internal/**";
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, TenantAccessResolver tenantAccessResolver) throws Exception {
@@ -46,10 +47,12 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(csrfHandler)
-                        .ignoringRequestMatchers(PUBLIC_PATHS))
+                        .ignoringRequestMatchers(PUBLIC_PATHS)
+                        .ignoringRequestMatchers(INTERNAL_PATH))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
+                        .requestMatchers(INTERNAL_PATH).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling

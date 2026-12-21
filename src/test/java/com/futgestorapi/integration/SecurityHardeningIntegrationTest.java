@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityHardeningIntegrationTest {
 
     private static final String PASSWORD = "senha-segura-123";
-    private static final List<String> ALLOWED_PREFIXES = List.of("/api/v1/public/", "/api/v1/auth/", "/api/v1/g/", "/error");
+    private static final List<String> ALLOWED_PREFIXES = List.of("/api/v1/public/", "/api/v1/auth/", "/api/v1/g/", "/api/v1/internal/", "/error");
 
     @Autowired
     private WebApplicationContext context;
@@ -110,7 +110,8 @@ class SecurityHardeningIntegrationTest {
     }
 
     /**
-     * Trava de convenção: toda a rota nova precisa de nascer numa área pública, de autenticação ou por grupo.
+     * Trava de convenção: toda a rota nova precisa de nascer numa área pública, de autenticação, por grupo ou
+     * interna (autenticada por segredo, usada só pelo agendador).
      */
     @Test
     void everyEndpointLivesInAnAreaThatTheSecurityRulesKnow() {
@@ -119,6 +120,6 @@ class SecurityHardeningIntegrationTest {
                 .filter(pattern -> ALLOWED_PREFIXES.stream().noneMatch(pattern::startsWith))
                 .toList();
 
-        assertThat(strays).as("endpoints fora das áreas públicas, de autenticação ou por grupo").isEmpty();
+        assertThat(strays).as("endpoints fora das áreas públicas, de autenticação, por grupo ou internas").isEmpty();
     }
 }

@@ -7,6 +7,7 @@ import com.futgestorapi.shared.domain.exception.NotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.*;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -90,6 +91,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ForbiddenException.class)
     public ProblemDetail handleForbidden(ForbiddenException exception) {
         return problem(HttpStatus.FORBIDDEN, "Acesso negado", exception.getMessage(), exception.code());
+    }
+
+    /**
+     * Violação de unicidade ou integridade vinda do banco, por exemplo, dois estornos simultâneos do mesmo
+     * lançamento: a operação é descartada por inteiro e o cliente pode tentar de novo.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataIntegrity(DataIntegrityViolationException exception) {
+        LOG.warn("Violação de integridade no banco: {}", exception.getClass().getSimpleName());
+        return problem(HttpStatus.CONFLICT, "Conflito",
+                "A operação conflita com o estado atual dos dados. Atualize e tente novamente.",
+                "DATA_CONFLICT");
     }
 
     /**

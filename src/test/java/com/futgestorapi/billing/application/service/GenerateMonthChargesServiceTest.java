@@ -1,10 +1,7 @@
 package com.futgestorapi.billing.application.service;
 
 import com.futgestorapi.billing.application.command.GenerateMonthChargesCommand;
-import com.futgestorapi.billing.application.port.out.ListChargesPort;
-import com.futgestorapi.billing.application.port.out.ListMemberMonthSettingsPort;
-import com.futgestorapi.billing.application.port.out.LoadBillingSettingsPort;
-import com.futgestorapi.billing.application.port.out.SaveChargePort;
+import com.futgestorapi.billing.application.port.out.*;
 import com.futgestorapi.billing.application.result.GenerateMonthChargesResult;
 import com.futgestorapi.billing.domain.model.*;
 import com.futgestorapi.plan.application.port.in.GetPlanSnapshotUseCase;
@@ -47,10 +44,14 @@ class GenerateMonthChargesServiceTest {
     private final ListMemberMonthSettingsPort listMemberSettings = mock(ListMemberMonthSettingsPort.class);
     private final ListChargesPort listCharges = mock(ListChargesPort.class);
     private final SaveChargePort saveCharge = mock(SaveChargePort.class);
+    private final ListLedgerEntriesPort listLedgerEntries = mock(ListLedgerEntriesPort.class);
+    private final SaveLedgerEntryPort saveLedgerEntry = mock(SaveLedgerEntryPort.class);
 
     private final MonthChargesPlanningService planning = new MonthChargesPlanningService(getPlanSnapshot, memberLookup, loadSettings, listMemberSettings);
 
-    private final GenerateMonthChargesService service = new GenerateMonthChargesService(managerAccess, planning, listCharges, saveCharge);
+    private final MonthChargesIssuingService issuing = new MonthChargesIssuingService(planning, listCharges, saveCharge, listLedgerEntries, saveLedgerEntry);
+
+    private final GenerateMonthChargesService service = new GenerateMonthChargesService(managerAccess, issuing);
 
     private final UUID memberA = UUID.randomUUID();
     private final UUID memberB = UUID.randomUUID();
