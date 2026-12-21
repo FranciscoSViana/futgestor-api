@@ -23,6 +23,7 @@ class BillingEndpointIntegrationTest extends EndpointTestSupport {
 
     @Autowired
     private SaveMemberPort saveMemberPort;
+
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
