@@ -23,7 +23,7 @@ import java.util.List;
 /**
  * Saldo inicial de um membro na data de corte do grupo. Dívida vira uma cobrança no mês anterior ao corte, com
  * vencimento no corte; crédito vira um lançamento de crédito do membro (abatido nas próximas cobranças).
- * Um saldo inicial por membro.
+ * Um saldo inicial por membro. Dívida em mês fechado é recusada.
  */
 @Service
 @Transactional
@@ -37,17 +37,19 @@ public class SetOpeningBalanceService implements SetOpeningBalanceUseCase {
     private final SaveChargePort saveChargePort;
     private final ListLedgerEntriesPort listLedgerEntriesPort;
     private final SaveLedgerEntryPort saveLedgerEntryPort;
+    private final MonthClosureGuardService monthGuard; // NOVO
 
     public SetOpeningBalanceService(
             ManagerAccess managerAccess, BillableMemberLookup billableMemberLookup, ListChargesPort listChargesPort,
             SaveChargePort saveChargePort, ListLedgerEntriesPort listLedgerEntriesPort,
-            SaveLedgerEntryPort saveLedgerEntryPort) {
+            SaveLedgerEntryPort saveLedgerEntryPort, MonthClosureGuardService monthGuard) { // NOVO
         this.managerAccess = managerAccess;
         this.billableMemberLookup = billableMemberLookup;
         this.listChargesPort = listChargesPort;
         this.saveChargePort = saveChargePort;
         this.listLedgerEntriesPort = listLedgerEntriesPort;
         this.saveLedgerEntryPort = saveLedgerEntryPort;
+        this.monthGuard = monthGuard; // NOVO
     }
 
     @Override
@@ -81,6 +83,7 @@ public class SetOpeningBalanceService implements SetOpeningBalanceUseCase {
     private SetOpeningBalanceResult registerDebt(
             SetOpeningBalanceCommand command, BigDecimal amount, String note, List<Charge> charges) {
         YearMonth month = OpeningBalanceRules.referenceMonth(command.cutoffDate());
+        monthGuard.requireOpen(command.groupId(), month); // NOVO
         if (OpeningBalanceRules.monthAlreadyBilled(charges, month)) {
             throw new BusinessRuleException("OPENING_MONTH_ALREADY_BILLED",
                     "O membro já tem cobrança no mês anterior ao corte (" + month + ").");

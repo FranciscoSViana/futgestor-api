@@ -28,17 +28,20 @@ public class ReverseLedgerEntryService implements ReverseLedgerEntryUseCase {
     private final LoadChargePort loadChargePort;
     private final SaveChargePort saveChargePort;
     private final SaveLedgerEntryPort saveLedgerEntryPort;
+    private final MonthClosureGuardService monthGuard; // NOVO
 
     public ReverseLedgerEntryService(
             ManagerAccess managerAccess, LoadLedgerEntryPort loadLedgerEntryPort,
             ListLedgerEntriesPort listLedgerEntriesPort, LoadChargePort loadChargePort,
-            SaveChargePort saveChargePort, SaveLedgerEntryPort saveLedgerEntryPort) {
+            SaveChargePort saveChargePort, SaveLedgerEntryPort saveLedgerEntryPort,
+            MonthClosureGuardService monthGuard) { // NOVO
         this.managerAccess = managerAccess;
         this.loadLedgerEntryPort = loadLedgerEntryPort;
         this.listLedgerEntriesPort = listLedgerEntriesPort;
         this.loadChargePort = loadChargePort;
         this.saveChargePort = saveChargePort;
         this.saveLedgerEntryPort = saveLedgerEntryPort;
+        this.monthGuard = monthGuard; // NOVO
     }
 
     @Override
@@ -85,6 +88,7 @@ public class ReverseLedgerEntryService implements ReverseLedgerEntryUseCase {
         Charge charge = loadChargePort
                 .findByIdAndGroupForUpdate(new ChargeId(original.chargeId()), original.groupId())
                 .orElseThrow(() -> new NotFoundException("CHARGE_NOT_FOUND", "Cobrança não encontrada."));
+        monthGuard.requireOpen(original.groupId(), charge.month()); // NOVO
         Charge updated = saveChargePort.save(charge.reversePayment(original.amount()));
         saveLedgerEntryPort.saveAll(List.of(reversal));
         return new ReverseLedgerEntryResult(

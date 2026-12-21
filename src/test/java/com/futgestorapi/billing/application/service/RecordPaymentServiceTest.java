@@ -41,8 +41,9 @@ class RecordPaymentServiceTest {
     private final SaveChargePort saveCharge = mock(SaveChargePort.class);
     private final SaveLedgerEntryPort saveLedger = mock(SaveLedgerEntryPort.class);
     private final BillableMemberLookup members = mock(BillableMemberLookup.class);
-    private final RecordPaymentService service =
-            new RecordPaymentService(managerAccess, loadCharge, saveCharge, saveLedger, members);
+    private final MonthClosureGuardService monthGuard = mock(MonthClosureGuardService.class);
+
+    private final RecordPaymentService service = new RecordPaymentService(managerAccess, loadCharge, saveCharge, saveLedger, members, monthGuard);
 
     private Charge charge70() {
         return Charge.issue(group, member, YearMonth.of(2027, 1), LocalDate.of(2027, 1, 10),

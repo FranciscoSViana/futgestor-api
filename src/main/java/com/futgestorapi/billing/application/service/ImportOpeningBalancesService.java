@@ -33,7 +33,8 @@ import java.util.stream.Collectors;
 
 /**
  * Importa saldos iniciais de um CSV: tudo ou nada, com prévia. A prévia (confirm = false) não grava nada; a
- * confirmação revalida o arquivo inteiro e grava numa transação só.
+ * confirmação revalida o arquivo inteiro e grava numa transação só. Se o mês da dívida inicial estiver fechado,
+ * cada linha de dívida vira erro (MONTH_CLOSED).
  */
 @Service
 @Transactional
@@ -50,17 +51,19 @@ public class ImportOpeningBalancesService implements ImportOpeningBalancesUseCas
     private final SaveChargePort saveChargePort;
     private final ListLedgerEntriesPort listLedgerEntriesPort;
     private final SaveLedgerEntryPort saveLedgerEntryPort;
+    private final MonthClosureGuardService monthGuard; // NOVO
 
     public ImportOpeningBalancesService(
             ManagerAccess managerAccess, BillableMemberLookup billableMemberLookup, ListChargesPort listChargesPort,
             SaveChargePort saveChargePort, ListLedgerEntriesPort listLedgerEntriesPort,
-            SaveLedgerEntryPort saveLedgerEntryPort) {
+            SaveLedgerEntryPort saveLedgerEntryPort, MonthClosureGuardService monthGuard) { // NOVO
         this.managerAccess = managerAccess;
         this.billableMemberLookup = billableMemberLookup;
         this.listChargesPort = listChargesPort;
         this.saveChargePort = saveChargePort;
         this.listLedgerEntriesPort = listLedgerEntriesPort;
         this.saveLedgerEntryPort = saveLedgerEntryPort;
+        this.monthGuard = monthGuard; // NOVO
     }
 
     @Override
@@ -96,6 +99,7 @@ public class ImportOpeningBalancesService implements ImportOpeningBalancesUseCas
                 .map(BillableMember::memberId)
                 .collect(Collectors.toSet());
         YearMonth month = OpeningBalanceRules.referenceMonth(cutoff);
+        boolean debtMonthClosed = monthGuard.isClosed(group, month); // NOVO
         Instant now = Instant.now();
 
         Set<UUID> seen = new HashSet<>();
@@ -124,6 +128,11 @@ public class ImportOpeningBalancesService implements ImportOpeningBalancesUseCas
             }
             String note = row.note() == null ? DEFAULT_NOTE : row.note();
             if (row.type() == OpeningBalanceType.DEBT) {
+                if (debtMonthClosed) { // NOVO
+                    errors.add(new ImportRowErrorResult(row.line(), MonthClosureGuardService.MONTH_CLOSED,
+                            "O mês " + month + " está fechado. Reabra o mês antes de importar dívidas."));
+                    continue;
+                }
                 if (OpeningBalanceRules.monthAlreadyBilled(memberCharges, month)) {
                     errors.add(new ImportRowErrorResult(row.line(), "OPENING_MONTH_ALREADY_BILLED",
                             "O membro já tem cobrança no mês anterior ao corte (" + month + ")."));

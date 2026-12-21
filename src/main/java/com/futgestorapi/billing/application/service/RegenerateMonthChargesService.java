@@ -30,16 +30,19 @@ public class RegenerateMonthChargesService implements RegenerateMonthChargesUseC
     private final MonthChargesPlanningService planning;
     private final ListChargesPort listChargesPort;
     private final SaveChargePort saveChargePort;
+    private final MonthClosureGuardService monthGuard; // NOVO
 
     public RegenerateMonthChargesService(
             ManagerAccess managerAccess,
             MonthChargesPlanningService planning,
             ListChargesPort listChargesPort,
-            SaveChargePort saveChargePort) {
+            SaveChargePort saveChargePort,
+            MonthClosureGuardService monthGuard) { // NOVO
         this.managerAccess = managerAccess;
         this.planning = planning;
         this.listChargesPort = listChargesPort;
         this.saveChargePort = saveChargePort;
+        this.monthGuard = monthGuard; // NOVO
     }
 
     @Override
@@ -47,6 +50,7 @@ public class RegenerateMonthChargesService implements RegenerateMonthChargesUseC
         GroupId groupId = command.groupId();
         YearMonth month = command.month();
         managerAccess.requireManager(command.requestedBy(), groupId);
+        monthGuard.requireOpen(groupId, month); // NOVO
 
         Map<UUID, Charge> wantedByMember = planning.planMonth(groupId, month).stream()
                 .collect(Collectors.toMap(Charge::memberId, Function.identity()));

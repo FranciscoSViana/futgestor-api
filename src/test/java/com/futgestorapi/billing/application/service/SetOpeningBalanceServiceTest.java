@@ -44,8 +44,9 @@ class SetOpeningBalanceServiceTest {
     private final SaveChargePort saveCharge = mock(SaveChargePort.class);
     private final ListLedgerEntriesPort listLedger = mock(ListLedgerEntriesPort.class);
     private final SaveLedgerEntryPort saveLedger = mock(SaveLedgerEntryPort.class);
-    private final SetOpeningBalanceService service = new SetOpeningBalanceService(
-            managerAccess, members, listCharges, saveCharge, listLedger, saveLedger);
+    private final MonthClosureGuardService monthGuard = mock(MonthClosureGuardService.class);
+
+    private final SetOpeningBalanceService service = new SetOpeningBalanceService(managerAccess, members, listCharges, saveCharge, listLedger, saveLedger, monthGuard);
 
     @BeforeEach
     void setUp() {

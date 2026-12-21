@@ -37,7 +37,9 @@ class CancelChargeServiceTest {
     private final ManagerAccess managerAccess = mock(ManagerAccess.class);
     private final LoadChargePort loadCharge = mock(LoadChargePort.class);
     private final SaveChargePort saveCharge = mock(SaveChargePort.class);
-    private final CancelChargeService service = new CancelChargeService(managerAccess, loadCharge, saveCharge);
+    private final MonthClosureGuardService monthGuard = mock(MonthClosureGuardService.class);
+
+    private final CancelChargeService service = new CancelChargeService(managerAccess, loadCharge, saveCharge, monthGuard);
 
     @BeforeEach
     void stubSave() {

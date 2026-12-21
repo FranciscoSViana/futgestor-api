@@ -40,8 +40,9 @@ class ReverseLedgerEntryServiceTest {
     private final LoadChargePort loadCharge = mock(LoadChargePort.class);
     private final SaveChargePort saveCharge = mock(SaveChargePort.class);
     private final SaveLedgerEntryPort saveEntries = mock(SaveLedgerEntryPort.class);
-    private final ReverseLedgerEntryService service = new ReverseLedgerEntryService(
-            managerAccess, loadEntries, listEntries, loadCharge, saveCharge, saveEntries);
+    private final MonthClosureGuardService monthGuard = mock(MonthClosureGuardService.class);
+
+    private final ReverseLedgerEntryService service = new ReverseLedgerEntryService(managerAccess, loadEntries, listEntries, loadCharge, saveCharge, saveEntries, monthGuard);
 
     @BeforeEach
     void stubSaveCharge() {

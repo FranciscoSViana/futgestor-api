@@ -35,15 +35,18 @@ public class RecordPaymentService implements RecordPaymentUseCase {
     private final SaveChargePort saveChargePort;
     private final SaveLedgerEntryPort saveLedgerEntryPort;
     private final BillableMemberLookup billableMemberLookup;
+    private final MonthClosureGuardService monthGuard; // NOVO
 
     public RecordPaymentService(
             ManagerAccess managerAccess, LoadChargePort loadChargePort, SaveChargePort saveChargePort,
-            SaveLedgerEntryPort saveLedgerEntryPort, BillableMemberLookup billableMemberLookup) {
+            SaveLedgerEntryPort saveLedgerEntryPort, BillableMemberLookup billableMemberLookup,
+            MonthClosureGuardService monthGuard) { // NOVO
         this.managerAccess = managerAccess;
         this.loadChargePort = loadChargePort;
         this.saveChargePort = saveChargePort;
         this.saveLedgerEntryPort = saveLedgerEntryPort;
         this.billableMemberLookup = billableMemberLookup;
+        this.monthGuard = monthGuard; // NOVO
     }
 
     @Override
@@ -73,6 +76,7 @@ public class RecordPaymentService implements RecordPaymentUseCase {
         Charge charge = loadChargePort
                 .findByIdAndGroupForUpdate(new ChargeId(command.chargeId()), command.groupId())
                 .orElseThrow(() -> new NotFoundException("CHARGE_NOT_FOUND", "Cobrança não encontrada."));
+        monthGuard.requireOpen(command.groupId(), charge.month()); // NOVO
         if (!charge.memberId().equals(command.memberId())) {
             throw new BusinessRuleException("CHARGE_MEMBER_MISMATCH", "A cobrança não pertence a este membro.");
         }

@@ -20,12 +20,15 @@ public class CancelChargeService implements CancelChargeUseCase {
     private final ManagerAccess managerAccess;
     private final LoadChargePort loadChargePort;
     private final SaveChargePort saveChargePort;
+    private final MonthClosureGuardService monthGuard; // NOVO
 
     public CancelChargeService(
-            ManagerAccess managerAccess, LoadChargePort loadChargePort, SaveChargePort saveChargePort) {
+            ManagerAccess managerAccess, LoadChargePort loadChargePort, SaveChargePort saveChargePort,
+            MonthClosureGuardService monthGuard) { // NOVO
         this.managerAccess = managerAccess;
         this.loadChargePort = loadChargePort;
         this.saveChargePort = saveChargePort;
+        this.monthGuard = monthGuard; // NOVO
     }
 
     @Override
@@ -34,6 +37,7 @@ public class CancelChargeService implements CancelChargeUseCase {
         Charge charge = loadChargePort
                 .findByIdAndGroupForUpdate(new ChargeId(command.chargeId()), command.groupId())
                 .orElseThrow(() -> new NotFoundException("CHARGE_NOT_FOUND", "Cobrança não encontrada."));
+        monthGuard.requireOpen(command.groupId(), charge.month()); // NOVO
         if (charge.cancelled()) {
             throw new BusinessRuleException("CHARGE_ALREADY_CANCELLED", "A cobrança já está cancelada.");
         }

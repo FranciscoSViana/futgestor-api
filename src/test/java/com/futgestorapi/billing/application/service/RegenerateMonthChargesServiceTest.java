@@ -47,11 +47,10 @@ class RegenerateMonthChargesServiceTest {
     private final ListMemberMonthSettingsPort listMemberSettings = mock(ListMemberMonthSettingsPort.class);
     private final ListChargesPort listCharges = mock(ListChargesPort.class);
     private final SaveChargePort saveCharge = mock(SaveChargePort.class);
+    private final MonthClosureGuardService monthGuard = mock(MonthClosureGuardService.class);
 
-    private final MonthChargesPlanningService planning =
-            new MonthChargesPlanningService(getPlanSnapshot, memberLookup, loadSettings, listMemberSettings);
-    private final RegenerateMonthChargesService service =
-            new RegenerateMonthChargesService(managerAccess, planning, listCharges, saveCharge);
+    private final MonthChargesPlanningService planning = new MonthChargesPlanningService(getPlanSnapshot, memberLookup, loadSettings, listMemberSettings);
+    private final RegenerateMonthChargesService service = new RegenerateMonthChargesService(managerAccess, planning, listCharges, saveCharge, monthGuard);
 
     private final UUID memberA = UUID.randomUUID();
 

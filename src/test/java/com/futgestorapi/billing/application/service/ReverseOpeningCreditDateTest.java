@@ -40,8 +40,9 @@ class ReverseOpeningCreditDateTest {
     private final LoadChargePort loadCharge = mock(LoadChargePort.class);
     private final SaveChargePort saveCharge = mock(SaveChargePort.class);
     private final SaveLedgerEntryPort saveLedger = mock(SaveLedgerEntryPort.class);
-    private final ReverseLedgerEntryService service = new ReverseLedgerEntryService(
-            managerAccess, loadEntry, listEntries, loadCharge, saveCharge, saveLedger);
+    private final MonthClosureGuardService monthGuard = mock(MonthClosureGuardService.class);
+
+    private final ReverseLedgerEntryService service = new ReverseLedgerEntryService(managerAccess, loadEntry, listEntries, loadCharge, saveCharge, saveLedger, monthGuard);
 
     private LedgerEntry credit;
 

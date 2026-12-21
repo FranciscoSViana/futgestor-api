@@ -35,8 +35,9 @@ class MonthChargesIssuingServiceTest {
     private final SaveChargePort saveCharges = mock(SaveChargePort.class);
     private final ListLedgerEntriesPort listEntries = mock(ListLedgerEntriesPort.class);
     private final SaveLedgerEntryPort saveEntries = mock(SaveLedgerEntryPort.class);
-    private final MonthChargesIssuingService service =
-            new MonthChargesIssuingService(planning, listCharges, saveCharges, listEntries, saveEntries);
+    private final MonthClosureGuardService monthGuard = mock(MonthClosureGuardService.class);
+
+    private final MonthChargesIssuingService service = new MonthChargesIssuingService(planning, listCharges, saveCharges, listEntries, saveEntries, monthGuard);
 
     private Charge fee() {
         return Charge.issue(group, member, MONTH, LocalDate.of(2027, 2, 10),

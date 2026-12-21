@@ -23,8 +23,9 @@ import java.util.stream.Collectors;
 
 /**
  * Emite as cobranças que ainda faltam no mês de um grupo (idempotente) e abate, nas cobranças novas, o crédito
- * que o membro já tem. Não verifica permissão: quem chama é responsável por isso (o gestor via caso de uso, ou o
- * gatilho interno autenticado por segredo). Cada chamada roda na sua própria transação quando chamada de fora de uma.
+ * que o membro já tem. Recusa meses fechados (MONTH_CLOSED). Não verifica permissão: quem chama é responsável
+ * por isso (o gestor via caso de uso, ou o gatilho interno autenticado por segredo). Cada chamada roda na sua
+ * própria transação quando chamada de fora de uma.
  */
 @Service
 @Transactional
@@ -38,18 +39,22 @@ public class MonthChargesIssuingService {
     private final SaveChargePort saveChargePort;
     private final ListLedgerEntriesPort listLedgerEntriesPort;
     private final SaveLedgerEntryPort saveLedgerEntryPort;
+    private final MonthClosureGuardService monthGuard; // NOVO
 
     public MonthChargesIssuingService(
             MonthChargesPlanningService planning, ListChargesPort listChargesPort, SaveChargePort saveChargePort,
-            ListLedgerEntriesPort listLedgerEntriesPort, SaveLedgerEntryPort saveLedgerEntryPort) {
+            ListLedgerEntriesPort listLedgerEntriesPort, SaveLedgerEntryPort saveLedgerEntryPort,
+            MonthClosureGuardService monthGuard) { // NOVO
         this.planning = planning;
         this.listChargesPort = listChargesPort;
         this.saveChargePort = saveChargePort;
         this.listLedgerEntriesPort = listLedgerEntriesPort;
         this.saveLedgerEntryPort = saveLedgerEntryPort;
+        this.monthGuard = monthGuard; // NOVO
     }
 
     public GenerateMonthChargesResult issue(GroupId groupId, YearMonth month) {
+        monthGuard.requireOpen(groupId, month); // NOVO
         List<Charge> generated = planning.planMonth(groupId, month);
         Set<UUID> alreadyIssued = listChargesPort.findByGroupAndMonth(groupId, month).stream()
                 .filter(charge -> charge.adjustsChargeId() == null)

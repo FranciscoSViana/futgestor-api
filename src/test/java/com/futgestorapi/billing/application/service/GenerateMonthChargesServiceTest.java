@@ -46,10 +46,11 @@ class GenerateMonthChargesServiceTest {
     private final SaveChargePort saveCharge = mock(SaveChargePort.class);
     private final ListLedgerEntriesPort listLedgerEntries = mock(ListLedgerEntriesPort.class);
     private final SaveLedgerEntryPort saveLedgerEntry = mock(SaveLedgerEntryPort.class);
+    private final MonthClosureGuardService monthGuard = mock(MonthClosureGuardService.class);
 
     private final MonthChargesPlanningService planning = new MonthChargesPlanningService(getPlanSnapshot, memberLookup, loadSettings, listMemberSettings);
 
-    private final MonthChargesIssuingService issuing = new MonthChargesIssuingService(planning, listCharges, saveCharge, listLedgerEntries, saveLedgerEntry);
+    private final MonthChargesIssuingService issuing = new MonthChargesIssuingService(planning, listCharges, saveCharge, listLedgerEntries, saveLedgerEntry, monthGuard);
 
     private final GenerateMonthChargesService service = new GenerateMonthChargesService(managerAccess, issuing);
 
