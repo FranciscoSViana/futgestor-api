@@ -62,7 +62,7 @@ public class RegenerateMonthChargesService implements RegenerateMonthChargesUseC
         BigDecimal totalAdjustments = BigDecimal.ZERO;
 
         for (Charge original : existing) {
-            if (original.adjustsChargeId() != null || original.cancelled()) {
+            if (original.adjustsChargeId() != null || original.cancelled() || original.isOpeningBalance()) {
                 continue;
             }
             Charge wanted = wantedByMember.get(original.memberId());

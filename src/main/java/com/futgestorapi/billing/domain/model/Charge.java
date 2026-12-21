@@ -46,6 +46,13 @@ public record Charge(
         if (adjustsChargeId == null && anyAdjustment) {
             throw new InvalidChargeDataException("Linha de ajuste exige cobrança de ajuste ligada à original");
         }
+
+        boolean anyOpening = lines.stream().anyMatch(line -> line.kind() == ChargeKind.OPENING);
+        boolean onlyOpening = lines.stream().allMatch(line -> line.kind() == ChargeKind.OPENING);
+
+        if (anyOpening && !onlyOpening) {
+            throw new InvalidChargeDataException("Saldo inicial não pode ser misturado com outras linhas");
+        }
     }
 
     public static Charge issue(
@@ -78,6 +85,19 @@ public record Charge(
                 original.id());
     }
 
+    /**
+     * Dívida de saldo inicial: cobrança de uma linha só, no mês anterior à data de corte.
+     */
+    public static Charge openingBalance(
+            GroupId groupId, UUID memberId, YearMonth month, LocalDate dueDate, String description,
+            BigDecimal amount) {
+        return issue(groupId, memberId, month, dueDate, List.of(ChargeLine.openingBalance(description, amount)));
+    }
+
+    public boolean isOpeningBalance() {
+        return lines.stream().anyMatch(line -> line.kind() == ChargeKind.OPENING);
+    }
+
     public BigDecimal total() {
         return lines.stream().map(ChargeLine::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
@@ -107,6 +127,9 @@ public record Charge(
     public Charge replaceLines(List<ChargeLine> newLines) {
         if (cancelled) {
             throw new InvalidChargeStateException("Cobrança cancelada não pode ser recalculada");
+        }
+        if (isOpeningBalance()) {
+            throw new InvalidChargeStateException("Saldo inicial não é recalculado");
         }
         if (hasAnyPayment()) {
             throw new InvalidChargeStateException("Cobrança com pagamento não pode ter as linhas alteradas");

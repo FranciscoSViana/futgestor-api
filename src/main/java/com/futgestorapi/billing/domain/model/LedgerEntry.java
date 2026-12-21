@@ -56,6 +56,9 @@ public record LedgerEntry(
         if (kind == LedgerEntryKind.CREDIT_APPLICATION && chargeId == null) {
             throw new BusinessRuleException("LEDGER_INVALID_LINK", "Abate de crédito precisa de uma cobrança.");
         }
+        if (kind == LedgerEntryKind.OPENING_CREDIT && chargeId != null) {
+            throw new BusinessRuleException("LEDGER_INVALID_LINK", "Crédito inicial não pode ter cobrança.");
+        }
     }
 
     public static LedgerEntry payment(
@@ -73,6 +76,16 @@ public record LedgerEntry(
             LocalDate occurredOn, String recordedBy, Instant recordedAt) {
         return new LedgerEntry(id, groupId, memberId, chargeId, LedgerEntryKind.CREDIT_APPLICATION, amount,
                 occurredOn, PaymentMethod.OTHER, "Abate automático de crédito", null, recordedBy, recordedAt);
+    }
+
+    /**
+     * Crédito inicial do membro na data de corte: entra no saldo de crédito, sem cobrança.
+     */
+    public static LedgerEntry openingCredit(
+            LedgerEntryId id, GroupId groupId, UUID memberId, BigDecimal amount, LocalDate occurredOn,
+            String note, String recordedBy, Instant recordedAt) {
+        return new LedgerEntry(id, groupId, memberId, null, LedgerEntryKind.OPENING_CREDIT, amount, occurredOn,
+                PaymentMethod.OTHER, note, null, recordedBy, recordedAt);
     }
 
     /**

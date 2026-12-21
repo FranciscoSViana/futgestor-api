@@ -30,6 +30,7 @@ public final class MemberCredit {
                     }
                 }
                 case CREDIT_APPLICATION -> balance = balance.subtract(entry.amount());
+                case OPENING_CREDIT -> balance = balance.add(entry.amount());
                 case REVERSAL -> {
                     LedgerEntry original = byId.get(entry.reversesEntryId());
                     boolean undoesApplication = original != null && original.kind() == LedgerEntryKind.CREDIT_APPLICATION;

@@ -54,8 +54,13 @@ public class ReverseLedgerEntryService implements ReverseLedgerEntryUseCase {
         LedgerEntry original = loadLedgerEntryPort
                 .findByIdAndGroup(new LedgerEntryId(command.entryId()), command.groupId())
                 .orElseThrow(() -> new NotFoundException("LEDGER_ENTRY_NOT_FOUND", "Lançamento não encontrado."));
+        // Sem data informada, o estorno vale na data do próprio lançamento quando ela é posterior a hoje
+        // (ex.: crédito inicial lançado antes da data de corte).
+        LocalDate reversalDate = command.occurredOn() == null && date.isBefore(original.occurredOn())
+                ? original.occurredOn()
+                : date;
         LedgerEntry reversal = LedgerEntry.reversalOf(
-                LedgerEntryId.newId(), original, date, command.note(), command.requestedBy(), Instant.now());
+                LedgerEntryId.newId(), original, reversalDate, command.note(), command.requestedBy(), Instant.now());
         if (loadLedgerEntryPort.isReversed(original.id())) {
             throw new BusinessRuleException("ENTRY_ALREADY_REVERSED", "Este lançamento já foi estornado.");
         }

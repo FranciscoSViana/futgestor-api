@@ -45,4 +45,8 @@ public record ChargeLine(ChargeKind kind, String description, UUID sourceId, Big
     public static ChargeLine adjustment(String description, BigDecimal amount) {
         return new ChargeLine(ChargeKind.ADJUSTMENT, description, null, amount);
     }
+
+    public static ChargeLine openingBalance(String description, BigDecimal amount) {
+        return new ChargeLine(ChargeKind.OPENING, description, null, amount);
+    }
 }
