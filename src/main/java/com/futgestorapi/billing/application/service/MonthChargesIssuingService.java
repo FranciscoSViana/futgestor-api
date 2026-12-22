@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
  * Emite as cobranças que ainda faltam no mês de um grupo (idempotente) e abate, nas cobranças novas, o crédito
  * que o membro já tem. Recusa meses fechados (MONTH_CLOSED). Não verifica permissão: quem chama é responsável
  * por isso (o gestor via caso de uso, ou o gatilho interno autenticado por segredo). Cada chamada roda na sua
- * própria transação quando chamada de fora de uma.
+ * própria transação quando chamada de fora de uma. Cobranças de evento não contam como mensalidade emitida.
  */
 @Service
 @Transactional
@@ -39,25 +39,25 @@ public class MonthChargesIssuingService {
     private final SaveChargePort saveChargePort;
     private final ListLedgerEntriesPort listLedgerEntriesPort;
     private final SaveLedgerEntryPort saveLedgerEntryPort;
-    private final MonthClosureGuardService monthGuard; // NOVO
+    private final MonthClosureGuardService monthGuard;
 
     public MonthChargesIssuingService(
             MonthChargesPlanningService planning, ListChargesPort listChargesPort, SaveChargePort saveChargePort,
             ListLedgerEntriesPort listLedgerEntriesPort, SaveLedgerEntryPort saveLedgerEntryPort,
-            MonthClosureGuardService monthGuard) { // NOVO
+            MonthClosureGuardService monthGuard) {
         this.planning = planning;
         this.listChargesPort = listChargesPort;
         this.saveChargePort = saveChargePort;
         this.listLedgerEntriesPort = listLedgerEntriesPort;
         this.saveLedgerEntryPort = saveLedgerEntryPort;
-        this.monthGuard = monthGuard; // NOVO
+        this.monthGuard = monthGuard;
     }
 
     public GenerateMonthChargesResult issue(GroupId groupId, YearMonth month) {
-        monthGuard.requireOpen(groupId, month); // NOVO
+        monthGuard.requireOpen(groupId, month);
         List<Charge> generated = planning.planMonth(groupId, month);
         Set<UUID> alreadyIssued = listChargesPort.findByGroupAndMonth(groupId, month).stream()
-                .filter(charge -> charge.adjustsChargeId() == null)
+                .filter(charge -> charge.adjustsChargeId() == null && charge.eventId() == null) // NOVO
                 .map(Charge::memberId)
                 .collect(Collectors.toSet());
         List<Charge> toSave = generated.stream()

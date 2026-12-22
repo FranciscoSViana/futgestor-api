@@ -13,7 +13,8 @@ import java.util.UUID;
 
 /**
  * Cobrança de um membro em um mês. Cobrança com qualquer pagamento nunca tem as linhas alteradas: uma diferença
- * vira uma cobrança de ajuste ({@code adjustsChargeId} preenchido), que só tem linhas do tipo ajuste.
+ * vira uma cobrança de ajuste ({@code adjustsChargeId} preenchido), que só tem linhas do tipo ajuste. Cobrança de
+ * rateio de evento ({@code eventId} preenchido) só tem linhas de evento e não entra na mensalidade do mês.
  */
 public record Charge(
         ChargeId id,
@@ -24,7 +25,8 @@ public record Charge(
         List<ChargeLine> lines,
         BigDecimal paidAmount,
         boolean cancelled,
-        ChargeId adjustsChargeId) {
+        ChargeId adjustsChargeId,
+        UUID eventId) { // NOVO
 
     public Charge {
         if (id == null || groupId == null || memberId == null || month == null || dueDate == null) {
@@ -53,12 +55,47 @@ public record Charge(
         if (anyOpening && !onlyOpening) {
             throw new InvalidChargeDataException("Saldo inicial não pode ser misturado com outras linhas");
         }
+
+        boolean anyEvent = lines.stream().anyMatch(line -> line.kind() == ChargeKind.EVENT); // NOVO
+        boolean onlyEvent = lines.stream().allMatch(line -> line.kind() == ChargeKind.EVENT); // NOVO
+        if (eventId != null && !onlyEvent) { // NOVO
+            throw new InvalidChargeDataException("Cobrança de evento só pode ter linhas de evento"); // NOVO
+        } // NOVO
+        if (eventId == null && anyEvent) { // NOVO
+            throw new InvalidChargeDataException("Linha de evento exige cobrança ligada ao evento"); // NOVO
+        } // NOVO
+        if (eventId != null && adjustsChargeId != null) { // NOVO
+            throw new InvalidChargeDataException("Cobrança de evento não pode ser de ajuste"); // NOVO
+        } // NOVO
     }
+
+    /**
+     * Mantém compatível quem cria cobranças que não são de evento.
+     */
+    public Charge( // NOVO
+                   ChargeId id, GroupId groupId, UUID memberId, YearMonth month, LocalDate dueDate, // NOVO
+                   List<ChargeLine> lines, BigDecimal paidAmount, boolean cancelled, ChargeId adjustsChargeId) { // NOVO
+        this(id, groupId, memberId, month, dueDate, lines, paidAmount, cancelled, adjustsChargeId, null); // NOVO
+    } // NOVO
 
     public static Charge issue(
             GroupId groupId, UUID memberId, YearMonth month, LocalDate dueDate, List<ChargeLine> lines) {
-        return new Charge(ChargeId.newId(), groupId, memberId, month, dueDate, lines, BigDecimal.ZERO, false, null);
+        return new Charge(ChargeId.newId(), groupId, memberId, month, dueDate, lines, BigDecimal.ZERO, false, null,
+                null); // NOVO
     }
+
+    /**
+     * Parte de um membro no rateio de um evento: cobrança de uma linha só, ligada ao evento.
+     */
+    public static Charge forEvent( // NOVO
+                                   GroupId groupId, UUID memberId, YearMonth month, LocalDate dueDate, UUID eventId, String description, // NOVO
+                                   BigDecimal amount) { // NOVO
+        if (eventId == null) { // NOVO
+            throw new InvalidChargeDataException("A cobrança de evento exige o evento"); // NOVO
+        } // NOVO
+        return new Charge(ChargeId.newId(), groupId, memberId, month, dueDate, // NOVO
+                List.of(ChargeLine.event(eventId, description, amount)), BigDecimal.ZERO, false, null, eventId); // NOVO
+    } // NOVO
 
     /**
      * Cobrança da diferença de uma cobrança já paga (total ou parcialmente), a pedido do gestor.
@@ -70,6 +107,9 @@ public record Charge(
         if (original.adjustsChargeId() != null) {
             throw new InvalidChargeStateException("Não é possível ajustar uma cobrança de ajuste");
         }
+        if (original.eventId() != null) { // NOVO
+            throw new InvalidChargeStateException("Não é possível ajustar uma cobrança de evento"); // NOVO
+        } // NOVO
         if (difference == null || difference.signum() <= 0) {
             throw new InvalidChargeDataException("A diferença a cobrar deve ser positiva");
         }
@@ -82,7 +122,8 @@ public record Charge(
                 List.of(ChargeLine.adjustment(description, difference)),
                 BigDecimal.ZERO,
                 false,
-                original.id());
+                original.id(),
+                null); // NOVO
     }
 
     /**
@@ -97,6 +138,10 @@ public record Charge(
     public boolean isOpeningBalance() {
         return lines.stream().anyMatch(line -> line.kind() == ChargeKind.OPENING);
     }
+
+    public boolean isEventCharge() { // NOVO
+        return eventId != null; // NOVO
+    } // NOVO
 
     public BigDecimal total() {
         return lines.stream().map(ChargeLine::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -122,7 +167,7 @@ public record Charge(
     }
 
     /**
-     * Recalcula as linhas. Só vale para cobrança sem pagamento e que não seja de ajuste.
+     * Recalcula as linhas. Só vale para cobrança sem pagamento e que não seja de ajuste nem de evento.
      */
     public Charge replaceLines(List<ChargeLine> newLines) {
         if (cancelled) {
@@ -131,13 +176,16 @@ public record Charge(
         if (isOpeningBalance()) {
             throw new InvalidChargeStateException("Saldo inicial não é recalculado");
         }
+        if (eventId != null) { // NOVO
+            throw new InvalidChargeStateException("Cobrança de evento não é recalculada"); // NOVO
+        } // NOVO
         if (hasAnyPayment()) {
             throw new InvalidChargeStateException("Cobrança com pagamento não pode ter as linhas alteradas");
         }
         if (adjustsChargeId != null) {
             throw new InvalidChargeStateException("Cobrança de ajuste não é recalculada");
         }
-        return new Charge(id, groupId, memberId, month, dueDate, newLines, paidAmount, false, null);
+        return new Charge(id, groupId, memberId, month, dueDate, newLines, paidAmount, false, null, null); // NOVO
     }
 
     public Charge changeDueDate(LocalDate newDueDate) {
@@ -147,7 +195,8 @@ public record Charge(
         if (status() == ChargeStatus.PAID) {
             throw new InvalidChargeStateException("Cobrança já paga não tem vencimento a alterar");
         }
-        return new Charge(id, groupId, memberId, month, newDueDate, lines, paidAmount, false, adjustsChargeId);
+        return new Charge(id, groupId, memberId, month, newDueDate, lines, paidAmount, false, adjustsChargeId,
+                eventId); // NOVO
     }
 
     public Charge cancel() {
@@ -157,7 +206,8 @@ public record Charge(
         if (hasAnyPayment()) {
             throw new InvalidChargeStateException("Cobrança com pagamento não pode ser cancelada");
         }
-        return new Charge(id, groupId, memberId, month, dueDate, lines, paidAmount, true, adjustsChargeId);
+        return new Charge(id, groupId, memberId, month, dueDate, lines, paidAmount, true, adjustsChargeId,
+                eventId); // NOVO
     }
 
     /**
@@ -173,7 +223,8 @@ public record Charge(
         if (amount.compareTo(outstanding()) > 0) {
             throw new InvalidChargeDataException("O pagamento excede o saldo da cobrança");
         }
-        return new Charge(id, groupId, memberId, month, dueDate, lines, paidAmount.add(amount), false, adjustsChargeId);
+        return new Charge(id, groupId, memberId, month, dueDate, lines, paidAmount.add(amount), false,
+                adjustsChargeId, eventId); // NOVO
     }
 
     /**
@@ -189,6 +240,7 @@ public record Charge(
         if (amount.compareTo(paidAmount) > 0) {
             throw new InvalidChargeDataException("O estorno excede o valor pago da cobrança");
         }
-        return new Charge(id, groupId, memberId, month, dueDate, lines, paidAmount.subtract(amount), false, adjustsChargeId);
+        return new Charge(id, groupId, memberId, month, dueDate, lines, paidAmount.subtract(amount), false,
+                adjustsChargeId, eventId); // NOVO
     }
 }

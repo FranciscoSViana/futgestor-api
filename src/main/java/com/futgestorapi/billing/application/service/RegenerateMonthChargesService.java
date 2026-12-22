@@ -30,19 +30,19 @@ public class RegenerateMonthChargesService implements RegenerateMonthChargesUseC
     private final MonthChargesPlanningService planning;
     private final ListChargesPort listChargesPort;
     private final SaveChargePort saveChargePort;
-    private final MonthClosureGuardService monthGuard; // NOVO
+    private final MonthClosureGuardService monthGuard;
 
     public RegenerateMonthChargesService(
             ManagerAccess managerAccess,
             MonthChargesPlanningService planning,
             ListChargesPort listChargesPort,
             SaveChargePort saveChargePort,
-            MonthClosureGuardService monthGuard) { // NOVO
+            MonthClosureGuardService monthGuard) {
         this.managerAccess = managerAccess;
         this.planning = planning;
         this.listChargesPort = listChargesPort;
         this.saveChargePort = saveChargePort;
-        this.monthGuard = monthGuard; // NOVO
+        this.monthGuard = monthGuard;
     }
 
     @Override
@@ -50,7 +50,7 @@ public class RegenerateMonthChargesService implements RegenerateMonthChargesUseC
         GroupId groupId = command.groupId();
         YearMonth month = command.month();
         managerAccess.requireManager(command.requestedBy(), groupId);
-        monthGuard.requireOpen(groupId, month); // NOVO
+        monthGuard.requireOpen(groupId, month);
 
         Map<UUID, Charge> wantedByMember = planning.planMonth(groupId, month).stream()
                 .collect(Collectors.toMap(Charge::memberId, Function.identity()));
@@ -66,7 +66,8 @@ public class RegenerateMonthChargesService implements RegenerateMonthChargesUseC
         BigDecimal totalAdjustments = BigDecimal.ZERO;
 
         for (Charge original : existing) {
-            if (original.adjustsChargeId() != null || original.cancelled() || original.isOpeningBalance()) {
+            if (original.adjustsChargeId() != null || original.cancelled() || original.isOpeningBalance()
+                    || original.isEventCharge()) { // NOVO
                 continue;
             }
             Charge wanted = wantedByMember.get(original.memberId());

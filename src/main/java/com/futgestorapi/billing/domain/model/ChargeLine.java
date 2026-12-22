@@ -7,8 +7,8 @@ import java.math.RoundingMode;
 import java.util.UUID;
 
 /**
- * Uma linha da cobrança. {@code sourceId} identifica a origem (por exemplo, o acréscimo) e pode ser nulo.
- * Todo valor é positivo; isenções não geram linha.
+ * Uma linha da cobrança. {@code sourceId} identifica a origem (por exemplo, o acréscimo ou o evento) e pode ser
+ * nulo. Todo valor é positivo; isenções não geram linha.
  */
 public record ChargeLine(ChargeKind kind, String description, UUID sourceId, BigDecimal amount) {
 
@@ -49,4 +49,8 @@ public record ChargeLine(ChargeKind kind, String description, UUID sourceId, Big
     public static ChargeLine openingBalance(String description, BigDecimal amount) {
         return new ChargeLine(ChargeKind.OPENING, description, null, amount);
     }
+
+    public static ChargeLine event(UUID eventId, String description, BigDecimal amount) { // NOVO
+        return new ChargeLine(ChargeKind.EVENT, description, eventId, amount); // NOVO
+    } // NOVO
 }
