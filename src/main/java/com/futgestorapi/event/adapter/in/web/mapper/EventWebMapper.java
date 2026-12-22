@@ -6,10 +6,7 @@ import com.futgestorapi.event.adapter.in.web.dto.response.*;
 import com.futgestorapi.event.application.command.CreateEventCommand;
 import com.futgestorapi.event.application.command.SetEventParticipantsCommand;
 import com.futgestorapi.event.application.command.UpdateEventCommand;
-import com.futgestorapi.event.application.result.BillEventResult; // NOVO
-import com.futgestorapi.event.application.result.EventResult;
-import com.futgestorapi.event.application.result.EventSplitResult; // NOVO
-import com.futgestorapi.event.application.result.EventSummaryResult;
+import com.futgestorapi.event.application.result.*;
 import com.futgestorapi.event.domain.model.EventParticipant;
 import com.futgestorapi.event.domain.model.EventType;
 import com.futgestorapi.shared.domain.model.GroupId;
@@ -59,16 +56,28 @@ public final class EventWebMapper {
                 result.participantCount());
     }
 
-    public static EventSplitResponse toSplitResponse(EventSplitResult result) { // NOVO
-        return new EventSplitResponse( // NOVO
-                result.eventId(), result.title(), result.date(), result.totalCost(), // NOVO
-                result.shares().stream() // NOVO
-                        .map(share -> new EventShareResponse( // NOVO
-                                share.memberId(), share.memberName(), share.weight(), share.amount())) // NOVO
-                        .toList()); // NOVO
-    } // NOVO
+    public static EventSplitResponse toSplitResponse(EventSplitResult result) {
+        return new EventSplitResponse(
+                result.eventId(), result.title(), result.date(), result.totalCost(),
+                result.shares().stream()
+                        .map(share -> new EventShareResponse(
+                                share.memberId(), share.memberName(), share.weight(), share.amount()))
+                        .toList());
+    }
 
-    public static BillEventResponse toBillResponse(BillEventResult result) { // NOVO
-        return new BillEventResponse(result.chargesCreated(), result.totalCharged()); // NOVO
+    public static BillEventResponse toBillResponse(BillEventResult result) {
+        return new BillEventResponse(result.chargesCreated(), result.totalCharged());
+    }
+
+    public static EventBillingSummaryResponse toBillingSummaryResponse(EventBillingSummaryResult result) { // NOVO
+        return new EventBillingSummaryResponse( // NOVO
+                result.eventId(), result.title(), result.date(), result.totalCost(), result.billed(), // NOVO
+                result.paid(), result.outstanding(), result.notBilled(), result.chargeCount(), // NOVO
+                result.cancelledCount(), // NOVO
+                result.items().stream() // NOVO
+                        .map(item -> new EventBillingItemResponse( // NOVO
+                                item.memberId(), item.memberName(), item.total(), item.paid(), // NOVO
+                                item.outstanding(), item.status())) // NOVO
+                        .toList()); // NOVO
     } // NOVO
 }

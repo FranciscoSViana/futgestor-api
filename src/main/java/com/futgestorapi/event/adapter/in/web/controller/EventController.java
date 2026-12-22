@@ -2,15 +2,9 @@ package com.futgestorapi.event.adapter.in.web.controller;
 
 import com.futgestorapi.event.adapter.in.web.dto.request.SaveEventRequest;
 import com.futgestorapi.event.adapter.in.web.dto.request.SetEventParticipantsRequest;
-import com.futgestorapi.event.adapter.in.web.dto.response.BillEventResponse; // NOVO
-import com.futgestorapi.event.adapter.in.web.dto.response.EventResponse;
-import com.futgestorapi.event.adapter.in.web.dto.response.EventSplitResponse; // NOVO
-import com.futgestorapi.event.adapter.in.web.dto.response.EventSummaryResponse;
+import com.futgestorapi.event.adapter.in.web.dto.response.*;
 import com.futgestorapi.event.adapter.in.web.mapper.EventWebMapper;
-import com.futgestorapi.event.application.command.BillEventCommand; // NOVO
-import com.futgestorapi.event.application.command.GetEventCommand;
-import com.futgestorapi.event.application.command.ListEventsCommand;
-import com.futgestorapi.event.application.command.PreviewEventSplitCommand; // NOVO
+import com.futgestorapi.event.application.command.*;
 import com.futgestorapi.event.application.port.in.*;
 import com.futgestorapi.shared.tenant.TenantContext;
 import jakarta.validation.Valid;
@@ -23,7 +17,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Eventos do grupo (churrasco, jogo, confraternização), a lista de participantes e o rateio. Só para gestor.
+ * Eventos do grupo (churrasco, jogo, confraternização), a lista de participantes, o rateio e o acompanhamento das
+ * cobranças. Só para gestor.
  */
 @RestController
 @RequestMapping("/api/v1/g/{slug}/events")
@@ -34,20 +29,23 @@ public class EventController {
     private final SetEventParticipantsUseCase setParticipants;
     private final GetEventUseCase getEvent;
     private final ListEventsUseCase listEvents;
-    private final PreviewEventSplitUseCase previewSplit; // NOVO
-    private final BillEventUseCase billEvent; // NOVO
+    private final PreviewEventSplitUseCase previewSplit;
+    private final BillEventUseCase billEvent;
+    private final GetEventBillingSummaryUseCase billingSummary; // NOVO
 
     public EventController(
             CreateEventUseCase createEvent, UpdateEventUseCase updateEvent,
             SetEventParticipantsUseCase setParticipants, GetEventUseCase getEvent, ListEventsUseCase listEvents,
-            PreviewEventSplitUseCase previewSplit, BillEventUseCase billEvent) { // NOVO
+            PreviewEventSplitUseCase previewSplit, BillEventUseCase billEvent,
+            GetEventBillingSummaryUseCase billingSummary) { // NOVO
         this.createEvent = createEvent;
         this.updateEvent = updateEvent;
         this.setParticipants = setParticipants;
         this.getEvent = getEvent;
         this.listEvents = listEvents;
-        this.previewSplit = previewSplit; // NOVO
-        this.billEvent = billEvent; // NOVO
+        this.previewSplit = previewSplit;
+        this.billEvent = billEvent;
+        this.billingSummary = billingSummary; // NOVO
     }
 
     @PostMapping
@@ -92,19 +90,29 @@ public class EventController {
     /**
      * Mostra quanto cada participante pagaria, sem gerar nada.
      */
-    @GetMapping("/{eventId}/split") // NOVO
-    public EventSplitResponse split(@PathVariable UUID eventId, Authentication authentication) { // NOVO
-        return EventWebMapper.toSplitResponse(previewSplit.execute( // NOVO
-                new PreviewEventSplitCommand(TenantContext.require(), eventId, authentication.getName()))); // NOVO
-    } // NOVO
+    @GetMapping("/{eventId}/split")
+    public EventSplitResponse split(@PathVariable UUID eventId, Authentication authentication) {
+        return EventWebMapper.toSplitResponse(previewSplit.execute(
+                new PreviewEventSplitCommand(TenantContext.require(), eventId, authentication.getName())));
+    }
 
     /**
      * Gera uma cobrança por participante no mês do evento. Só uma vez, a menos que sejam canceladas.
      */
-    @PostMapping("/{eventId}/charges") // NOVO
-    public ResponseEntity<BillEventResponse> bill(@PathVariable UUID eventId, Authentication authentication) { // NOVO
-        BillEventResponse body = EventWebMapper.toBillResponse(billEvent.execute( // NOVO
-                new BillEventCommand(TenantContext.require(), eventId, authentication.getName()))); // NOVO
-        return ResponseEntity.status(HttpStatus.CREATED).body(body); // NOVO
+    @PostMapping("/{eventId}/charges")
+    public ResponseEntity<BillEventResponse> bill(@PathVariable UUID eventId, Authentication authentication) {
+        BillEventResponse body = EventWebMapper.toBillResponse(billEvent.execute(
+                new BillEventCommand(TenantContext.require(), eventId, authentication.getName())));
+        return ResponseEntity.status(HttpStatus.CREATED).body(body);
+    }
+
+    /**
+     * Quanto do evento já foi cobrado, pago e falta pagar, por participante.
+     */
+    @GetMapping("/{eventId}/billing-summary") // NOVO
+    public EventBillingSummaryResponse billingSummary( // NOVO
+                                                       @PathVariable UUID eventId, Authentication authentication) { // NOVO
+        return EventWebMapper.toBillingSummaryResponse(billingSummary.execute( // NOVO
+                new GetEventBillingSummaryCommand(TenantContext.require(), eventId, authentication.getName()))); // NOVO
     } // NOVO
 }
