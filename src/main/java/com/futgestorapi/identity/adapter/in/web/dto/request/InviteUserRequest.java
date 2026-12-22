@@ -4,6 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 public record InviteUserRequest(
         @NotBlank(message = "Informe o e-mail.")
         @Size(max = 254, message = "E-mail muito longo.")
@@ -16,5 +18,7 @@ public record InviteUserRequest(
 
         @NotBlank(message = "Informe o papel.")
         @Pattern(regexp = "MANAGER|MEMBER", message = "Papel inválido.")
-        String role) {
+        String role,
+
+        UUID memberId) { // NOVO: opcional
 }

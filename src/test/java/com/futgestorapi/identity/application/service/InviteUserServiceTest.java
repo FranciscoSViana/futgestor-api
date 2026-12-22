@@ -6,6 +6,7 @@ import com.futgestorapi.identity.domain.exception.MemberAlreadyInGroupException;
 import com.futgestorapi.identity.domain.exception.NotGroupManagerException;
 import com.futgestorapi.identity.domain.model.*;
 import com.futgestorapi.identity.support.FakeIdentityStore;
+import com.futgestorapi.identity.support.FakeMemberAccountLinker;
 import com.futgestorapi.identity.support.FakeTokenGenerator;
 import com.futgestorapi.identity.support.TestClock;
 import com.futgestorapi.shared.domain.model.GroupId;
@@ -26,8 +27,9 @@ class InviteUserServiceTest {
     private final GroupId groupB = new GroupId(UUID.randomUUID());
     private final FakeIdentityStore store = new FakeIdentityStore();
     private final FakeTokenGenerator tokens = new FakeTokenGenerator();
+    private final FakeMemberAccountLinker linker = new FakeMemberAccountLinker(); // NOVO
     private final InviteUserService service =
-            new InviteUserService(store, store, tokens, new TestClock(NOW), Duration.ofDays(7));
+            new InviteUserService(store, store, tokens, linker, new TestClock(NOW), Duration.ofDays(7)); // NOVO
 
     private InviteUserCommand invite(GroupId group, UserAccount inviter, String email) {
         return new InviteUserCommand(group, inviter.id(), new Email(email), "Novo Membro", GroupRole.MEMBER);
@@ -45,6 +47,8 @@ class InviteUserServiceTest {
         assertThat(stored.status()).isEqualTo(InvitationStatus.PENDING);
         assertThat(stored.groupId()).isEqualTo(groupA);
         assertThat(stored.tokenHash()).isEqualTo(tokens.hash(result.token())).isNotEqualTo(result.token());
+        assertThat(stored.memberId()).isNull();
+        assertThat(linker.requireCalls).isZero();
     }
 
     @Test
@@ -90,5 +94,52 @@ class InviteUserServiceTest {
         InvitationIssuedResult result = service.execute(invite(groupB, managerOfB, "pessoa@exemplo.com"));
 
         assertThat(store.invitations.get(result.invitationId()).groupId()).isEqualTo(groupB);
+    }
+
+    // ---- convite ligado ao cadastro de um membro (9.1) ----------------------------------------
+
+    @Test
+    void invitationCanCarryTheMemberRecordTheAccountWillTakeOver() { // NOVO
+        UserAccount manager = store.addMember(groupA, GroupRole.MANAGER, true, "gestor@exemplo.com");
+        UUID memberId = linker.addMember(groupA);
+
+        InvitationIssuedResult result = service.execute(new InviteUserCommand(
+                groupA, manager.id(), new Email("novo@exemplo.com"), "Novo Membro", GroupRole.MEMBER, memberId));
+
+        assertThat(store.invitations.get(result.invitationId()).memberId()).isEqualTo(memberId);
+        assertThat(linker.requireCalls).isEqualTo(1);
+    }
+
+    @Test
+    void unknownMemberRecordStopsTheInvitation() { // NOVO
+        UserAccount manager = store.addMember(groupA, GroupRole.MANAGER, true, "gestor@exemplo.com");
+
+        assertThatThrownBy(() -> service.execute(new InviteUserCommand(
+                groupA, manager.id(), new Email("novo@exemplo.com"), "Novo", GroupRole.MEMBER, UUID.randomUUID())))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("MEMBER_NOT_FOUND");
+        assertThat(store.invitations).isEmpty();
+    }
+
+    @Test
+    void memberRecordOfAnotherGroupIsNotLinkable() { // NOVO
+        UserAccount manager = store.addMember(groupA, GroupRole.MANAGER, true, "gestor@exemplo.com");
+        UUID memberOfB = linker.addMember(groupB);
+
+        assertThatThrownBy(() -> service.execute(new InviteUserCommand(
+                groupA, manager.id(), new Email("novo@exemplo.com"), "Novo", GroupRole.MEMBER, memberOfB)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(store.invitations).isEmpty();
+    }
+
+    @Test
+    void permissionIsCheckedBeforeTheMemberRecordIsTouched() { // NOVO
+        UserAccount plain = store.addMember(groupA, GroupRole.MEMBER, true, "membro@exemplo.com");
+        UUID memberId = linker.addMember(groupA);
+
+        assertThatThrownBy(() -> service.execute(new InviteUserCommand(
+                groupA, plain.id(), new Email("novo@exemplo.com"), "Novo", GroupRole.MEMBER, memberId)))
+                .isInstanceOf(NotGroupManagerException.class);
+        assertThat(linker.requireCalls).isZero();
     }
 }

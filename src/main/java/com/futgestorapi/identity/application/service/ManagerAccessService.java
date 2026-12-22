@@ -24,10 +24,17 @@ public class ManagerAccessService implements ManagerAccess {
 
     @Override
     public void requireManager(String username, GroupId groupId) {
-        loadUserPort.findByEmail(new Email(username))
+        if (!isManager(username, groupId)) {
+            throw new NotGroupManagerException();
+        }
+    }
+
+    @Override
+    public boolean isManager(String username, GroupId groupId) { // NOVO
+        return loadUserPort.findByEmail(new Email(username))
                 .flatMap(user -> loadMembershipPort.find(user.id(), groupId))
                 .filter(GroupMembership::active)
                 .filter(GroupMembership::canManageGroup)
-                .orElseThrow(NotGroupManagerException::new);
+                .isPresent();
     }
 }

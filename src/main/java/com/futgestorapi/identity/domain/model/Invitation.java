@@ -7,10 +7,12 @@ import com.futgestorapi.shared.domain.model.GroupId;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
- * Convite para uma pessoa entrar em um grupo com um papel. Do token só se guarda o hash.
+ * Convite para uma pessoa entrar num grupo com um papel. Do ‘token’ só se guarda o hash.
  * {@code invitedBy} nulo significa convite de sistema (usado para criar o primeiro gestor de um grupo).
+ * {@code memberId} opcional: cadastro de membro que a conta vai assumir ao aceitar o convite.
  */
 public record Invitation(
         InvitationId id,
@@ -23,7 +25,8 @@ public record Invitation(
         Instant createdAt,
         Instant expiresAt,
         InvitationStatus status,
-        Instant acceptedAt) {
+        Instant acceptedAt,
+        UUID memberId) { // NOVO
 
     public Invitation {
         Objects.requireNonNull(id, "id must not be null");
@@ -50,6 +53,24 @@ public record Invitation(
         }
     }
 
+    /**
+     * Convite sem vínculo a cadastro de membro (convite de sistema e convites antigos).
+     */
+    public Invitation( // NOVO
+                       InvitationId id,
+                       GroupId groupId,
+                       Email email,
+                       String fullName,
+                       GroupRole role,
+                       String tokenHash,
+                       UserId invitedBy,
+                       Instant createdAt,
+                       Instant expiresAt,
+                       InvitationStatus status,
+                       Instant acceptedAt) {
+        this(id, groupId, email, fullName, role, tokenHash, invitedBy, createdAt, expiresAt, status, acceptedAt, null);
+    }
+
     public static Invitation issue(
             InvitationId id,
             GroupId groupId,
@@ -60,13 +81,27 @@ public record Invitation(
             UserId invitedBy,
             Instant now,
             Duration validity) {
+        return issue(id, groupId, email, fullName, role, tokenHash, invitedBy, now, validity, null);
+    }
+
+    public static Invitation issue( // NOVO
+                                    InvitationId id,
+                                    GroupId groupId,
+                                    Email email,
+                                    String fullName,
+                                    GroupRole role,
+                                    String tokenHash,
+                                    UserId invitedBy,
+                                    Instant now,
+                                    Duration validity,
+                                    UUID memberId) {
         Objects.requireNonNull(now, "now must not be null");
         Objects.requireNonNull(validity, "validity must not be null");
         if (validity.isZero() || validity.isNegative()) {
             throw new IllegalArgumentException("validity must be positive");
         }
         return new Invitation(id, groupId, email, fullName, role, tokenHash, invitedBy,
-                now, now.plus(validity), InvitationStatus.PENDING, null);
+                now, now.plus(validity), InvitationStatus.PENDING, null, memberId);
     }
 
     /**
@@ -84,7 +119,7 @@ public record Invitation(
             throw new InvitationExpiredException();
         }
         return new Invitation(id, groupId, email, fullName, role, tokenHash, invitedBy,
-                createdAt, expiresAt, InvitationStatus.ACCEPTED, moment);
+                createdAt, expiresAt, InvitationStatus.ACCEPTED, moment, memberId);
     }
 
     public Invitation revoke() {
@@ -92,7 +127,7 @@ public record Invitation(
             throw new InvitationAlreadyUsedException();
         }
         return new Invitation(id, groupId, email, fullName, role, tokenHash, invitedBy,
-                createdAt, expiresAt, InvitationStatus.REVOKED, null);
+                createdAt, expiresAt, InvitationStatus.REVOKED, null, memberId);
     }
 
     @Override

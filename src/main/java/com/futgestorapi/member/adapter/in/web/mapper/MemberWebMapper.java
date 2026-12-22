@@ -32,14 +32,24 @@ public final class MemberWebMapper {
         return new ChangeMemberStatusCommand(groupId, memberId, request.action(), requestedBy);
     }
 
+    /**
+     * Resposta completa (gestor).
+     */
     public static MemberResponse toResponse(MemberResult result) {
+        return toResponse(result, true, true);
+    }
+
+    /**
+     * Resposta com os dados privados sob controle: telefone e observações só saem quando permitido.
+     */
+    public static MemberResponse toResponse(MemberResult result, boolean withPhone, boolean withNotes) { // NOVO
         return new MemberResponse(
                 result.id().value(),
                 result.fullName(),
-                result.phone(),
+                withPhone ? result.phone() : null,
                 result.position(),
                 result.joinedOn(),
-                result.notes(),
+                withNotes ? result.notes() : null,
                 result.status(),
                 result.hasLogin());
     }

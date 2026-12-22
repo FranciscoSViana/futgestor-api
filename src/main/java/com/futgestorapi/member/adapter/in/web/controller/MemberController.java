@@ -9,6 +9,7 @@ import com.futgestorapi.member.application.port.in.*;
 import com.futgestorapi.member.domain.model.MemberId;
 import com.futgestorapi.member.domain.model.MemberStatus;
 import com.futgestorapi.shared.domain.model.GroupId;
+import com.futgestorapi.shared.tenant.ManagerAccess;
 import com.futgestorapi.shared.tenant.TenantContext;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,8 @@ import java.util.UUID;
 /**
  * Grupo = TenantContext (preenchido pelo filtro, só para quem é membro). Escrita: o papel de gestor é
  * conferido nos serviços e vira 403 pelo GlobalExceptionHandler.
+ * Leitura: telefone e observações são dados privados. Só o gestor os recebe; a própria pessoa recebe
+ * só o seu telefone (em /me).
  */
 @RestController
 @RequestMapping("/api/v1/g/{slug}/members")
@@ -31,18 +34,24 @@ public class MemberController {
     private final ChangeMemberStatusUseCase changeMemberStatusUseCase;
     private final GetMemberUseCase getMemberUseCase;
     private final ListMembersUseCase listMembersUseCase;
+    private final GetMyMemberUseCase getMyMemberUseCase; // NOVO
+    private final ManagerAccess managerAccess; // NOVO
 
     public MemberController(
             RegisterMemberUseCase registerMemberUseCase,
             UpdateMemberUseCase updateMemberUseCase,
             ChangeMemberStatusUseCase changeMemberStatusUseCase,
             GetMemberUseCase getMemberUseCase,
-            ListMembersUseCase listMembersUseCase) {
+            ListMembersUseCase listMembersUseCase,
+            GetMyMemberUseCase getMyMemberUseCase, // NOVO
+            ManagerAccess managerAccess) { // NOVO
         this.registerMemberUseCase = registerMemberUseCase;
         this.updateMemberUseCase = updateMemberUseCase;
         this.changeMemberStatusUseCase = changeMemberStatusUseCase;
         this.getMemberUseCase = getMemberUseCase;
         this.listMembersUseCase = listMembersUseCase;
+        this.getMyMemberUseCase = getMyMemberUseCase;
+        this.managerAccess = managerAccess;
     }
 
     @PostMapping
@@ -75,14 +84,32 @@ public class MemberController {
     }
 
     @GetMapping
-    public List<MemberResponse> list(@RequestParam(name = "status", required = false) MemberStatus status) {
-        return listMembersUseCase.execute(TenantContext.require(), status).stream()
-                .map(MemberWebMapper::toResponse)
+    public List<MemberResponse> list(
+            @RequestParam(name = "status", required = false) MemberStatus status,
+            Authentication authentication) { // NOVO
+        GroupId groupId = TenantContext.require();
+        boolean manager = managerAccess.isManager(authentication.getName(), groupId);
+        return listMembersUseCase.execute(groupId, status).stream()
+                .map(result -> MemberWebMapper.toResponse(result, manager, manager))
                 .toList();
     }
 
+    /**
+     * Cadastro da pessoa logada neste grupo. Declarado antes de "/{id}" só por clareza: o caminho literal
+     * "/me" já tem prioridade sobre a variável.
+     */
+    @GetMapping("/me") // NOVO
+    public MemberResponse me(Authentication authentication) {
+        GroupId groupId = TenantContext.require();
+        boolean manager = managerAccess.isManager(authentication.getName(), groupId);
+        return MemberWebMapper.toResponse(
+                getMyMemberUseCase.execute(groupId, authentication.getName()), true, manager);
+    }
+
     @GetMapping("/{id}")
-    public MemberResponse get(@PathVariable("id") UUID id) {
-        return MemberWebMapper.toResponse(getMemberUseCase.execute(TenantContext.require(), new MemberId(id)));
+    public MemberResponse get(@PathVariable("id") UUID id, Authentication authentication) { // NOVO: Authentication
+        GroupId groupId = TenantContext.require();
+        boolean manager = managerAccess.isManager(authentication.getName(), groupId);
+        return MemberWebMapper.toResponse(getMemberUseCase.execute(groupId, new MemberId(id)), manager, manager);
     }
 }

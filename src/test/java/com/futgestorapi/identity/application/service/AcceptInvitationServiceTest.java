@@ -5,10 +5,7 @@ import com.futgestorapi.identity.application.command.InviteUserCommand;
 import com.futgestorapi.identity.application.result.AcceptInvitationResult;
 import com.futgestorapi.identity.domain.exception.*;
 import com.futgestorapi.identity.domain.model.*;
-import com.futgestorapi.identity.support.FakeIdentityStore;
-import com.futgestorapi.identity.support.FakePasswordHasher;
-import com.futgestorapi.identity.support.FakeTokenGenerator;
-import com.futgestorapi.identity.support.TestClock;
+import com.futgestorapi.identity.support.*;
 import com.futgestorapi.shared.domain.model.GroupId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,15 +26,18 @@ class AcceptInvitationServiceTest {
     private final FakeIdentityStore store = new FakeIdentityStore();
     private final FakeTokenGenerator tokens = new FakeTokenGenerator();
     private final TestClock clock = new TestClock(NOW);
+    private final FakeMemberAccountLinker linker = new FakeMemberAccountLinker(); // NOVO
     private final AcceptInvitationService service = new AcceptInvitationService(
-            store, store, store, store, store, new FakePasswordHasher(), tokens, clock);
+            store, store, store, store, store, new FakePasswordHasher(), tokens, linker, clock); // NOVO
 
+    private UserAccount manager;
+    private InviteUserService invite;
     private String token;
 
     @BeforeEach
     void issueInvitation() {
-        UserAccount manager = store.addMember(groupA, GroupRole.MANAGER, true, "gestor@exemplo.com");
-        InviteUserService invite = new InviteUserService(store, store, tokens, clock, Duration.ofDays(7));
+        manager = store.addMember(groupA, GroupRole.MANAGER, true, "gestor@exemplo.com");
+        invite = new InviteUserService(store, store, tokens, linker, clock, Duration.ofDays(7)); // NOVO
         token = invite.execute(new InviteUserCommand(
                 groupA, manager.id(), new Email("novo@exemplo.com"), "Novo Membro", GroupRole.MEMBER)).token();
     }
@@ -55,6 +55,31 @@ class AcceptInvitationServiceTest {
         assertThat(store.find(account.id(), groupA)).hasValueSatisfying(m -> assertThat(m.active()).isTrue());
         assertThat(store.invitations.values())
                 .allSatisfy(i -> assertThat(i.status()).isEqualTo(InvitationStatus.ACCEPTED));
+        assertThat(linker.links).isEmpty(); // NOVO: sem memberId, nada é vinculado
+    }
+
+    @Test
+    void acceptingAnInvitationForAMemberRecordLinksTheAccountToIt() { // NOVO
+        UUID memberId = linker.addMember(groupA);
+        String linkedToken = invite.execute(new InviteUserCommand(
+                groupA, manager.id(), new Email("ana@exemplo.com"), "Ana", GroupRole.MEMBER, memberId)).token();
+
+        service.execute(new AcceptInvitationCommand(linkedToken, PASSWORD));
+
+        UserAccount account = store.findByEmail(new Email("ana@exemplo.com")).orElseThrow();
+        assertThat(linker.links).containsEntry(memberId, account.id().value());
+    }
+
+    @Test
+    void ifLinkingFailsTheErrorPropagatesSoTheTransactionIsRolledBack() { // NOVO
+        UUID memberId = linker.addMember(groupA);
+        String linkedToken = invite.execute(new InviteUserCommand(
+                groupA, manager.id(), new Email("ana@exemplo.com"), "Ana", GroupRole.MEMBER, memberId)).token();
+        linker.links.put(memberId, UUID.randomUUID()); // outra conta assumiu o cadastro no meio do caminho
+
+        assertThatThrownBy(() -> service.execute(new AcceptInvitationCommand(linkedToken, PASSWORD)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("MEMBER_ALREADY_LINKED");
     }
 
     @Test

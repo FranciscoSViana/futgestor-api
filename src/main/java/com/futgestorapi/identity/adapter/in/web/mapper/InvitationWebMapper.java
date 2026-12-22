@@ -26,7 +26,8 @@ public final class InvitationWebMapper {
                 invitedBy,
                 new Email(request.email().trim()),
                 request.fullName().trim(),
-                GroupRole.valueOf(request.role()));
+                GroupRole.valueOf(request.role()),
+                request.memberId()); // NOVO
     }
 
     public static InvitationIssuedResponse toResponse(InvitationIssuedResult result) {
