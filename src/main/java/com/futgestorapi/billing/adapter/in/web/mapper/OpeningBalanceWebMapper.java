@@ -4,6 +4,7 @@ import com.futgestorapi.billing.adapter.in.web.dto.request.SetOpeningBalanceRequ
 import com.futgestorapi.billing.adapter.in.web.dto.response.ImportOpeningBalancesResponse;
 import com.futgestorapi.billing.adapter.in.web.dto.response.ImportRowErrorResponse;
 import com.futgestorapi.billing.adapter.in.web.dto.response.SetOpeningBalanceResponse;
+import com.futgestorapi.billing.application.command.GenerateOpeningBalanceTemplateCommand;
 import com.futgestorapi.billing.application.command.ImportOpeningBalancesCommand;
 import com.futgestorapi.billing.application.command.SetOpeningBalanceCommand;
 import com.futgestorapi.billing.application.result.ImportOpeningBalancesResult;
@@ -42,5 +43,9 @@ public final class OpeningBalanceWebMapper {
                 result.errors().stream()
                         .map(error -> new ImportRowErrorResponse(error.line(), error.code(), error.message()))
                         .toList());
+    }
+
+    public static GenerateOpeningBalanceTemplateCommand toTemplateCommand(GroupId groupId, String requestedBy) {
+        return new GenerateOpeningBalanceTemplateCommand(groupId, requestedBy);
     }
 }

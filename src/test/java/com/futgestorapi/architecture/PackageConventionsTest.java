@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RestController;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses; // NOVO
 
 /**
  * Garante que cada tipo de classe mora na pasta certa. Classe fora do lugar quebra o build.
@@ -162,12 +163,24 @@ class PackageConventionsTest {
     @ArchTest
     static final ArchRule adaptersLiveInOutboundAdapterPackages = classes()
             .that().haveSimpleNameEndingWith("Adapter")
-            .should().resideInAnyPackage("..adapter.out.persistence", "..adapter.out.security");
+            .should().resideInAnyPackage(
+                    "..adapter.out.persistence", "..adapter.out.security", "..adapter.out.report"); // NOVO
 
     @ArchTest
     static final ArchRule filtersLiveInTheWebFilterPackage = classes()
             .that().haveSimpleNameEndingWith("Filter")
             .should().resideInAnyPackage("..adapter.in.web.filter");
+
+    // ---- biblioteca de PDF ----------------------------------------------------------------
+
+    /**
+     * O OpenPDF fica isolado no adaptador de relatório: o resto do sistema não conhece a biblioteca,
+     * o que permite trocá-la sem mexer em casos de uso.
+     */
+    @ArchTest // NOVO
+    static final ArchRule pdfLibraryIsOnlyUsedInTheReportAdapter = noClasses() // NOVO
+            .that().resideOutsideOfPackage("..adapter.out.report..") // NOVO
+            .should().dependOnClassesThat().resideInAPackage("org.openpdf.."); // NOVO
 
     // ---- nenhuma classe desgarrada --------------------------------------------------------
 
@@ -198,5 +211,6 @@ class PackageConventionsTest {
                     "..application.command",
                     "..application.result",
                     "..adapter.out.security",
+                    "..adapter.out.report", // NOVO
                     "..adapter.in.web.filter");
 }
