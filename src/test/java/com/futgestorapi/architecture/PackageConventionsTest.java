@@ -164,7 +164,7 @@ class PackageConventionsTest {
     static final ArchRule adaptersLiveInOutboundAdapterPackages = classes()
             .that().haveSimpleNameEndingWith("Adapter")
             .should().resideInAnyPackage(
-                    "..adapter.out.persistence", "..adapter.out.security", "..adapter.out.report"); // NOVO
+                    "..adapter.out.persistence", "..adapter.out.security", "..adapter.out.report", "..adapter.out.notification"); // NOVO
 
     @ArchTest
     static final ArchRule filtersLiveInTheWebFilterPackage = classes()
@@ -212,5 +212,6 @@ class PackageConventionsTest {
                     "..application.result",
                     "..adapter.out.security",
                     "..adapter.out.report", // NOVO
+                    "..adapter.out.notification", // NOVO
                     "..adapter.in.web.filter");
 }

@@ -36,6 +36,16 @@ public record UserAccount(UserId id, Email email, String fullName, UserStatus st
         return new UserAccount(id, email, fullName, UserStatus.ACTIVE, newPasswordHash);
     }
 
+    /**
+     * Troca a senha de uma conta ativa (redefinicao por link). Guarda so o hash.
+     */
+    public UserAccount withPassword(String newPasswordHash) { // NOVO
+        if (status != UserStatus.ACTIVE) {
+            throw new IllegalStateException("Only an active account can change its password");
+        }
+        return new UserAccount(id, email, fullName, status, newPasswordHash);
+    }
+
     public UserAccount disable() {
         return new UserAccount(id, email, fullName, UserStatus.DISABLED, passwordHash);
     }

@@ -30,3 +30,7 @@ hs_err_pid*
 # SO
 .DS_Store
 Thumbs.dbsaida-teste.txt
+
+# Links de recuperacao de senha gravados em desenvolvimento (contem token) // NOVO
+dev-outbox/
+_backup-*/
