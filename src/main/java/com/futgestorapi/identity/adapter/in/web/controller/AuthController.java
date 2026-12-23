@@ -4,7 +4,10 @@ import com.futgestorapi.identity.adapter.in.web.dto.request.LoginRequest;
 import com.futgestorapi.identity.adapter.in.web.dto.response.MeResponse;
 import com.futgestorapi.identity.adapter.in.web.mapper.AuthWebMapper;
 import com.futgestorapi.identity.application.port.in.GetCurrentUserUseCase;
+import com.futgestorapi.identity.application.result.CurrentUserResult; // NOVO
 import com.futgestorapi.identity.domain.model.Email;
+import com.futgestorapi.shared.domain.model.GroupId; // NOVO
+import com.futgestorapi.shared.tenant.GroupSummaryLookup; // NOVO
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -18,6 +21,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List; // NOVO
 import java.util.Locale;
 
 @RestController
@@ -26,13 +30,18 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final GetCurrentUserUseCase getCurrentUserUseCase;
+    private final GroupSummaryLookup groupSummaryLookup; // NOVO
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
     private final SecurityContextHolderStrategy securityContextHolderStrategy =
             SecurityContextHolder.getContextHolderStrategy();
 
-    public AuthController(AuthenticationManager authenticationManager, GetCurrentUserUseCase getCurrentUserUseCase) {
+    public AuthController(
+            AuthenticationManager authenticationManager,
+            GetCurrentUserUseCase getCurrentUserUseCase,
+            GroupSummaryLookup groupSummaryLookup) { // NOVO
         this.authenticationManager = authenticationManager;
         this.getCurrentUserUseCase = getCurrentUserUseCase;
+        this.groupSummaryLookup = groupSummaryLookup; // NOVO
     }
 
     /**
@@ -55,11 +64,18 @@ public class AuthController {
         securityContextHolderStrategy.setContext(context);
         securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
-        return AuthWebMapper.toResponse(getCurrentUserUseCase.execute(new Email(authentication.getName())));
+        return currentUser(authentication.getName()); // NOVO
     }
 
     @GetMapping("/me")
     public MeResponse me(Authentication authentication) {
-        return AuthWebMapper.toResponse(getCurrentUserUseCase.execute(new Email(authentication.getName())));
+        return currentUser(authentication.getName()); // NOVO
+    }
+
+    /** NOVO: monta a resposta com slug e nome dos grupos ativos de cada vínculo. */
+    private MeResponse currentUser(String email) {
+        CurrentUserResult result = getCurrentUserUseCase.execute(new Email(email));
+        List<GroupId> groupIds = result.memberships().stream().map(membership -> membership.groupId()).toList();
+        return AuthWebMapper.toResponse(result, groupSummaryLookup.findActiveByIds(groupIds));
     }
 }

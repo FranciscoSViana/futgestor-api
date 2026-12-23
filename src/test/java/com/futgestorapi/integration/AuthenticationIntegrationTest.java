@@ -95,6 +95,8 @@ class AuthenticationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("login@it.test"))
                 .andExpect(jsonPath("$.memberships[0].role").value("MANAGER"))
+                .andExpect(jsonPath("$.memberships[0].groupSlug").value("auth-grupo")) // NOVO
+                .andExpect(jsonPath("$.memberships[0].groupName").value("Grupo Autenticação")) // NOVO
                 .andReturn();
 
         assertThat(login.getResponse().getContentAsString()).doesNotContain("$2").doesNotContain(PASSWORD);
@@ -103,7 +105,8 @@ class AuthenticationIntegrationTest {
 
         mvc.perform(get("/api/v1/auth/me").session(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.fullName").value("Pessoa Login"));
+                .andExpect(jsonPath("$.fullName").value("Pessoa Login"))
+                .andExpect(jsonPath("$.memberships[0].groupSlug").value("auth-grupo")); // NOVO
     }
 
     @Test
