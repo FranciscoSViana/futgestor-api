@@ -4,6 +4,7 @@ import com.futgestorapi.member.application.port.out.SaveMemberPort;
 import com.futgestorapi.member.domain.model.Member;
 import com.futgestorapi.member.domain.model.MemberPosition;
 import com.futgestorapi.shared.domain.model.GroupId;
+import com.futgestorapi.shared.tenant.UserIdLookup; // NOVO
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,12 +26,28 @@ class BillingEndpointIntegrationTest extends EndpointTestSupport {
     private SaveMemberPort saveMemberPort;
 
     @Autowired
+    private UserIdLookup userIdLookup; // NOVO
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     private Member newOutfieldMember(Tenant tenant) {
+        return newOutfieldMember(tenant, "Jogador de Linha"); // NOVO
+    }
+
+    private Member newOutfieldMember(Tenant tenant, String name) { // NOVO
         return saveMemberPort.save(Member.register(
-                new GroupId(tenant.groupId()), "Jogador de Linha", null, MemberPosition.OUTFIELD,
+                new GroupId(tenant.groupId()), name, null, MemberPosition.OUTFIELD,
                 LocalDate.of(2020, 1, 1), null));
+    }
+
+    /**
+     * Cadastro já vinculado à conta de login informada, como fica depois de aceitar um convite.
+     */
+    private Member newLinkedMember(Tenant tenant, String name, String accountEmail) { // NOVO
+        Member member = newOutfieldMember(tenant, name);
+        UUID userId = userIdLookup.findUserId(accountEmail).orElseThrow();
+        return saveMemberPort.save(member.linkToUser(userId));
     }
 
     private void setMonthlyFee(MockHttpSession manager, Tenant tenant, String amount) throws Exception {
@@ -46,7 +63,7 @@ class BillingEndpointIntegrationTest extends EndpointTestSupport {
     // ---------- fluxo completo ----------
 
     @Test
-    void managerGeneratesAndEveryoneCanListTheCharges() throws Exception {
+    void managerGeneratesAndSeesTheChargesWhileAnUnlinkedMemberSeesNone() throws Exception { // NOVO: renomeado
         Tenant tenant = newTenant();
         MockHttpSession manager = login(tenant.managerEmail());
         MockHttpSession ordinary = login(tenant.memberEmail());
@@ -60,7 +77,7 @@ class BillingEndpointIntegrationTest extends EndpointTestSupport {
                 .andExpect(jsonPath("$.alreadyIssued").value(0))
                 .andExpect(jsonPath("$.totalCreated").value(60.0));
 
-        getAs(ordinary, billing(tenant, "/months/" + MONTH + "/charges"))
+        getAs(manager, billing(tenant, "/months/" + MONTH + "/charges")) // NOVO: quem vê tudo é o gestor
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].memberId").value(member.id().value().toString()))
@@ -71,6 +88,69 @@ class BillingEndpointIntegrationTest extends EndpointTestSupport {
                 .andExpect(jsonPath("$[0].lines.length()").value(1))
                 .andExpect(jsonPath("$[0].lines[0].kind").value("MONTHLY_FEE"))
                 .andExpect(jsonPath("$[0].adjustsChargeId").doesNotExist());
+
+        getAs(ordinary, billing(tenant, "/months/" + MONTH + "/charges")) // NOVO: conta sem cadastro vinculado
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void linkedMemberSeesOnlyHisOwnChargesAndNeverTheOthers() throws Exception { // NOVO
+        Tenant tenant = newTenant();
+        MockHttpSession manager = login(tenant.managerEmail());
+        MockHttpSession ordinary = login(tenant.memberEmail());
+        Member mine = newLinkedMember(tenant, "Meu Cadastro", tenant.memberEmail());
+        newOutfieldMember(tenant, "Outro Jogador");
+        setMonthlyFee(manager, tenant, "60.00");
+        postJson(manager, billing(tenant, "/months/" + MONTH + "/generate"), "")
+                .andExpect(jsonPath("$.created").value(2));
+
+        getAs(manager, billing(tenant, "/months/" + MONTH + "/charges")).andExpect(jsonPath("$.length()").value(2));
+        getAs(ordinary, billing(tenant, "/months/" + MONTH + "/charges"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].memberId").value(mine.id().value().toString()));
+        getAs(ordinary, billing(tenant, "/months/2027-02/charges"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void linkedMemberReadsHisOwnStatementButNotSomeoneElses() throws Exception { // NOVO
+        Tenant tenant = newTenant();
+        MockHttpSession manager = login(tenant.managerEmail());
+        MockHttpSession ordinary = login(tenant.memberEmail());
+        Member mine = newLinkedMember(tenant, "Meu Cadastro", tenant.memberEmail());
+        Member other = newOutfieldMember(tenant, "Outro Jogador");
+        setMonthlyFee(manager, tenant, "60.00");
+        postJson(manager, billing(tenant, "/months/" + MONTH + "/generate"), "").andExpect(status().isOk());
+
+        getAs(ordinary, billing(tenant, "/me/statement"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberId").value(mine.id().value().toString()))
+                .andExpect(jsonPath("$.totalCharged").value(60.0))
+                .andExpect(jsonPath("$.totalOutstanding").value(60.0))
+                .andExpect(jsonPath("$.charges.length()").value(1));
+
+        getAs(ordinary, billing(tenant, "/members/" + other.id().value() + "/statement"))
+                .andExpect(status().isForbidden());
+        getAs(ordinary, billing(tenant, "/members/" + mine.id().value() + "/statement"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void accountWithoutALinkedMemberGetsNotLinkedOnTheOwnStatement() throws Exception { // NOVO
+        Tenant tenant = newTenant();
+        MockHttpSession manager = login(tenant.managerEmail());
+        MockHttpSession ordinary = login(tenant.memberEmail());
+
+        getAs(ordinary, billing(tenant, "/me/statement"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MEMBER_NOT_LINKED"));
+        getAs(manager, billing(tenant, "/me/statement"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MEMBER_NOT_LINKED"));
+        mvc.perform(get(billing(tenant, "/me/statement"))).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -203,7 +283,7 @@ class BillingEndpointIntegrationTest extends EndpointTestSupport {
     // ---------- autorização e isolamento ----------
 
     @Test
-    void ordinaryMemberCannotWriteButCanRead() throws Exception {
+    void ordinaryMemberCannotWriteAndSeesOnlyHisOwnCharges() throws Exception { // NOVO: renomeado
         Tenant tenant = newTenant();
         MockHttpSession manager = login(tenant.managerEmail());
         MockHttpSession ordinary = login(tenant.memberEmail());

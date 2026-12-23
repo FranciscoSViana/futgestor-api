@@ -7,10 +7,7 @@ import com.futgestorapi.billing.adapter.in.web.dto.response.MemberStatementRespo
 import com.futgestorapi.billing.adapter.in.web.dto.response.RecordPaymentResponse;
 import com.futgestorapi.billing.adapter.in.web.dto.response.ReverseLedgerEntryResponse;
 import com.futgestorapi.billing.adapter.in.web.mapper.LedgerWebMapper;
-import com.futgestorapi.billing.application.port.in.CancelChargeUseCase;
-import com.futgestorapi.billing.application.port.in.GetMemberStatementUseCase;
-import com.futgestorapi.billing.application.port.in.RecordPaymentUseCase;
-import com.futgestorapi.billing.application.port.in.ReverseLedgerEntryUseCase;
+import com.futgestorapi.billing.application.port.in.*;
 import com.futgestorapi.shared.tenant.TenantContext;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -20,7 +17,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 /**
- * Pagamentos, estornos, cancelamento de cobrança e extrato do membro. Tudo aqui é só para gestor.
+ * Pagamentos, estornos, cancelamento de cobrança e extrato do membro. Tudo é só para gestor,
+ * exceto {@code GET /me/statement}, em que o membro lê o próprio extrato.
  */
 @RestController
 @RequestMapping("/api/v1/g/{slug}/billing")
@@ -30,16 +28,19 @@ public class LedgerController {
     private final ReverseLedgerEntryUseCase reverseLedgerEntry;
     private final CancelChargeUseCase cancelCharge;
     private final GetMemberStatementUseCase getMemberStatement;
+    private final GetMyStatementUseCase getMyStatement; // NOVO
 
     public LedgerController(
             RecordPaymentUseCase recordPayment,
             ReverseLedgerEntryUseCase reverseLedgerEntry,
             CancelChargeUseCase cancelCharge,
-            GetMemberStatementUseCase getMemberStatement) {
+            GetMemberStatementUseCase getMemberStatement,
+            GetMyStatementUseCase getMyStatement) { // NOVO
         this.recordPayment = recordPayment;
         this.reverseLedgerEntry = reverseLedgerEntry;
         this.cancelCharge = cancelCharge;
         this.getMemberStatement = getMemberStatement;
+        this.getMyStatement = getMyStatement; // NOVO
     }
 
     @PostMapping("/payments")
@@ -54,6 +55,12 @@ public class LedgerController {
     public MemberStatementResponse statement(@PathVariable UUID memberId, Authentication authentication) {
         return LedgerWebMapper.toResponse(getMemberStatement.execute(
                 LedgerWebMapper.toStatementCommand(TenantContext.require(), memberId, authentication.getName())));
+    }
+
+    @GetMapping("/me/statement") // NOVO
+    public MemberStatementResponse myStatement(Authentication authentication) { // NOVO
+        return LedgerWebMapper.toResponse( // NOVO
+                getMyStatement.execute(TenantContext.require(), authentication.getName())); // NOVO
     }
 
     @PostMapping("/ledger-entries/{entryId}/reversal")

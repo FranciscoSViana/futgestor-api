@@ -29,7 +29,7 @@ public class ListMonthChargesService implements ListMonthChargesUseCase {
                 .toList();
     }
 
-    private static ChargeResult toResult(Charge charge) {
+    static ChargeResult toResult(Charge charge) { // NOVO: visível ao pacote, para a listagem por visibilidade reaproveitar
         return new ChargeResult(
                 charge.id().value(),
                 charge.memberId(),

@@ -71,6 +71,7 @@ public final class LedgerWebMapper {
 
     private static StatementEntryResponse toResponse(StatementEntryResult entry) {
         return new StatementEntryResponse(entry.id(), entry.kind().name(), entry.amount(), entry.signedAmount(),
-                entry.occurredOn(), entry.method().name(), entry.note(), entry.chargeId(), entry.reversesEntryId());
+                entry.occurredOn(), entry.method() == null ? null : entry.method().name(), // NOVO: estorno pode não ter forma
+                entry.note(), entry.chargeId(), entry.reversesEntryId());
     }
 }

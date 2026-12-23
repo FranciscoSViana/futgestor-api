@@ -5,6 +5,7 @@ import com.futgestorapi.member.adapter.in.web.dto.request.RegisterMemberRequest;
 import com.futgestorapi.member.adapter.in.web.dto.request.UpdateMemberRequest;
 import com.futgestorapi.member.adapter.in.web.dto.response.MemberResponse;
 import com.futgestorapi.member.adapter.in.web.mapper.MemberWebMapper;
+import com.futgestorapi.member.application.command.LinkMyAccountCommand;
 import com.futgestorapi.member.application.port.in.*;
 import com.futgestorapi.member.domain.model.MemberId;
 import com.futgestorapi.member.domain.model.MemberStatus;
@@ -34,6 +35,7 @@ public class MemberController {
     private final ChangeMemberStatusUseCase changeMemberStatusUseCase;
     private final GetMemberUseCase getMemberUseCase;
     private final ListMembersUseCase listMembersUseCase;
+    private final LinkMyAccountUseCase linkMyAccountUseCase;
     private final GetMyMemberUseCase getMyMemberUseCase; // NOVO
     private final ManagerAccess managerAccess; // NOVO
 
@@ -42,7 +44,7 @@ public class MemberController {
             UpdateMemberUseCase updateMemberUseCase,
             ChangeMemberStatusUseCase changeMemberStatusUseCase,
             GetMemberUseCase getMemberUseCase,
-            ListMembersUseCase listMembersUseCase,
+            ListMembersUseCase listMembersUseCase, LinkMyAccountUseCase linkMyAccountUseCase,
             GetMyMemberUseCase getMyMemberUseCase, // NOVO
             ManagerAccess managerAccess) { // NOVO
         this.registerMemberUseCase = registerMemberUseCase;
@@ -50,6 +52,7 @@ public class MemberController {
         this.changeMemberStatusUseCase = changeMemberStatusUseCase;
         this.getMemberUseCase = getMemberUseCase;
         this.listMembersUseCase = listMembersUseCase;
+        this.linkMyAccountUseCase = linkMyAccountUseCase;
         this.getMyMemberUseCase = getMyMemberUseCase;
         this.managerAccess = managerAccess;
     }
@@ -82,6 +85,16 @@ public class MemberController {
         return MemberWebMapper.toResponse(changeMemberStatusUseCase.execute(
                 MemberWebMapper.toCommand(request, groupId, new MemberId(id), authentication.getName())));
     }
+
+    /**
+     * O gestor liga a própria conta ao cadastro {@code id} (quem também joga). Só gestor; as demais pessoas
+     * entram por convite.
+     */
+    @PostMapping("/{id}/link-me") // NOVO
+    public MemberResponse linkMyAccount(@PathVariable("id") UUID id, Authentication authentication) { // NOVO
+        return MemberWebMapper.toResponse(linkMyAccountUseCase.execute( // NOVO
+                new LinkMyAccountCommand(TenantContext.require(), new MemberId(id), authentication.getName()))); // NOVO
+    } // NOVO
 
     @GetMapping
     public List<MemberResponse> list(

@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Cobranças do grupo. Escrever exige gestor; ler, qualquer membro (o filtro de tenant já valida a participação).
+ * Cobranças do grupo. Escrever exige gestor. Ler: o gestor vê todas as cobranças do mês; o membro, só as dele.
  * Os meses trafegam como "AAAA-MM".
  */
 @RestController
@@ -28,19 +28,19 @@ public class BillingController {
 
     private final GenerateMonthChargesUseCase generateMonthCharges;
     private final RegenerateMonthChargesUseCase regenerateMonthCharges;
-    private final ListMonthChargesUseCase listMonthCharges;
+    private final ListVisibleMonthChargesUseCase listVisibleMonthCharges; // NOVO
     private final SetMemberMonthSettingUseCase setMemberMonthSetting;
     private final UpdateBillingSettingsUseCase updateBillingSettings;
 
     public BillingController(
             GenerateMonthChargesUseCase generateMonthCharges,
             RegenerateMonthChargesUseCase regenerateMonthCharges,
-            ListMonthChargesUseCase listMonthCharges,
+            ListVisibleMonthChargesUseCase listVisibleMonthCharges, // NOVO
             SetMemberMonthSettingUseCase setMemberMonthSetting,
             UpdateBillingSettingsUseCase updateBillingSettings) {
         this.generateMonthCharges = generateMonthCharges;
         this.regenerateMonthCharges = regenerateMonthCharges;
-        this.listMonthCharges = listMonthCharges;
+        this.listVisibleMonthCharges = listVisibleMonthCharges; // NOVO
         this.setMemberMonthSetting = setMemberMonthSetting;
         this.updateBillingSettings = updateBillingSettings;
     }
@@ -61,8 +61,9 @@ public class BillingController {
     }
 
     @GetMapping("/months/{month}/charges")
-    public List<ChargeResponse> list(@PathVariable String month) {
-        return listMonthCharges.execute(TenantContext.require(), YearMonthWebMapper.parse(month)).stream()
+    public List<ChargeResponse> list(@PathVariable String month, Authentication authentication) { // NOVO
+        return listVisibleMonthCharges.execute(
+                        TenantContext.require(), YearMonthWebMapper.parse(month), authentication.getName()).stream() // NOVO
                 .map(BillingWebMapper::toResponse)
                 .toList();
     }
