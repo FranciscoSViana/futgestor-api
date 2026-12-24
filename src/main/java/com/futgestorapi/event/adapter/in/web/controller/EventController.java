@@ -32,12 +32,13 @@ public class EventController {
     private final PreviewEventSplitUseCase previewSplit;
     private final BillEventUseCase billEvent;
     private final GetEventBillingSummaryUseCase billingSummary; // NOVO
+    private final DeleteEventUseCase deleteEvent; // NOVO
 
     public EventController(
             CreateEventUseCase createEvent, UpdateEventUseCase updateEvent,
             SetEventParticipantsUseCase setParticipants, GetEventUseCase getEvent, ListEventsUseCase listEvents,
             PreviewEventSplitUseCase previewSplit, BillEventUseCase billEvent,
-            GetEventBillingSummaryUseCase billingSummary) { // NOVO
+            GetEventBillingSummaryUseCase billingSummary, DeleteEventUseCase deleteEvent) { // NOVO
         this.createEvent = createEvent;
         this.updateEvent = updateEvent;
         this.setParticipants = setParticipants;
@@ -46,6 +47,7 @@ public class EventController {
         this.previewSplit = previewSplit;
         this.billEvent = billEvent;
         this.billingSummary = billingSummary; // NOVO
+        this.deleteEvent = deleteEvent; // NOVO
     }
 
     @PostMapping
@@ -114,5 +116,14 @@ public class EventController {
                                                        @PathVariable UUID eventId, Authentication authentication) { // NOVO
         return EventWebMapper.toBillingSummaryResponse(billingSummary.execute( // NOVO
                 new GetEventBillingSummaryCommand(TenantContext.require(), eventId, authentication.getName()))); // NOVO
+    } // NOVO
+
+    /**
+     * Exclui o evento e os participantes. 409 (EVENT_HAS_CHARGES) se ele já gerou cobranças, mesmo canceladas.
+     */
+    @DeleteMapping("/{eventId}") // NOVO
+    public ResponseEntity<Void> delete(@PathVariable UUID eventId, Authentication authentication) { // NOVO
+        deleteEvent.execute(new DeleteEventCommand(TenantContext.require(), eventId, authentication.getName())); // NOVO
+        return ResponseEntity.noContent().build(); // NOVO
     } // NOVO
 }

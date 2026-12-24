@@ -27,6 +27,10 @@ public record GroupMembership(UserId userId, GroupId groupId, GroupRole role, bo
         return active && role == GroupRole.MANAGER;
     }
 
+    public GroupMembership withRole(GroupRole newRole) { // NOVO
+        return new GroupMembership(userId, groupId, newRole, active); // NOVO
+    } // NOVO
+
     public GroupMembership deactivate() {
         return new GroupMembership(userId, groupId, role, false);
     }
