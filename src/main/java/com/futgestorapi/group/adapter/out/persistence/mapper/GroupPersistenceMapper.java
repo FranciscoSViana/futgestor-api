@@ -23,4 +23,17 @@ public final class GroupPersistenceMapper {
                         entity.getSecondaryColor(),
                         entity.getAccentColor()));
     }
+
+    public static FootballGroupJpaEntity toEntity(FootballGroup group) { // NOVO
+        return new FootballGroupJpaEntity( // NOVO
+                group.id().value(), // NOVO
+                group.slug(), // NOVO
+                group.name(), // NOVO
+                group.active(), // NOVO
+                group.branding().logoUrl(), // NOVO
+                group.branding().primaryColor(), // NOVO
+                group.branding().secondaryColor(), // NOVO
+                group.branding().accentColor(), // NOVO
+                group.foundedYear() == null ? null : group.foundedYear().shortValue()); // NOVO
+    } // NOVO
 }

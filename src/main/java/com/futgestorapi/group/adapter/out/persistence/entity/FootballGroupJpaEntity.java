@@ -42,6 +42,20 @@ public class FootballGroupJpaEntity {
         // exigido pelo JPA
     }
 
+    public FootballGroupJpaEntity( // NOVO
+            UUID id, String slug, String name, boolean active, String logoUrl, // NOVO
+            String primaryColor, String secondaryColor, String accentColor, Short foundedYear) { // NOVO
+        this.id = id; // NOVO
+        this.slug = slug; // NOVO
+        this.name = name; // NOVO
+        this.active = active; // NOVO
+        this.logoUrl = logoUrl; // NOVO
+        this.primaryColor = primaryColor; // NOVO
+        this.secondaryColor = secondaryColor; // NOVO
+        this.accentColor = accentColor; // NOVO
+        this.foundedYear = foundedYear; // NOVO
+    } // NOVO
+
     public UUID getId() {
         return id;
     }

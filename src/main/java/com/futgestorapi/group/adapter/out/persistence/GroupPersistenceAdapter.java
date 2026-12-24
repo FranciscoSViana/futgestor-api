@@ -3,6 +3,7 @@ package com.futgestorapi.group.adapter.out.persistence;
 import com.futgestorapi.group.adapter.out.persistence.mapper.GroupPersistenceMapper;
 import com.futgestorapi.group.adapter.out.persistence.repository.FootballGroupJpaRepository;
 import com.futgestorapi.group.application.port.out.LoadGroupPort;
+import com.futgestorapi.group.application.port.out.SaveGroupPort; // NOVO
 import com.futgestorapi.group.domain.model.FootballGroup;
 import com.futgestorapi.shared.domain.model.GroupId;
 import com.futgestorapi.shared.tenant.ActiveGroupIdsLookup;
@@ -18,7 +19,7 @@ import java.util.function.Function; // NOVO
 import java.util.stream.Collectors; // NOVO
 
 @Component
-class GroupPersistenceAdapter implements LoadGroupPort, ActiveGroupIdsLookup, GroupSummaryLookup { // NOVO
+class GroupPersistenceAdapter implements LoadGroupPort, SaveGroupPort, ActiveGroupIdsLookup, GroupSummaryLookup { // NOVO
 
     private final FootballGroupJpaRepository repository;
 
@@ -30,6 +31,16 @@ class GroupPersistenceAdapter implements LoadGroupPort, ActiveGroupIdsLookup, Gr
     public Optional<FootballGroup> findActiveBySlug(String slug) {
         return repository.findBySlugAndActiveTrue(slug).map(GroupPersistenceMapper::toDomain);
     }
+
+    @Override // NOVO
+    public boolean slugExists(String slug) { // NOVO
+        return repository.existsBySlug(slug); // NOVO
+    } // NOVO
+
+    @Override // NOVO
+    public FootballGroup save(FootballGroup group) { // NOVO
+        return GroupPersistenceMapper.toDomain(repository.save(GroupPersistenceMapper.toEntity(group))); // NOVO
+    } // NOVO
 
     @Override
     public List<GroupId> findAllActiveGroupIds() {

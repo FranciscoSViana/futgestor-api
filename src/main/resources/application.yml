@@ -10,6 +10,14 @@ spring:
   session:
     jdbc:
       initialize-schema: never # NOVO: o Flyway cria as tabelas (V17)
+  mail: # NOVO
+    properties: # NOVO
+      mail.smtp.auth: true # NOVO
+      mail.smtp.starttls.enable: true # NOVO
+      mail.smtp.starttls.required: true # NOVO
+      mail.smtp.connectiontimeout: 5000 # NOVO
+      mail.smtp.timeout: 5000 # NOVO
+      mail.smtp.writetimeout: 5000 # NOVO
   jpa:
     open-in-view: false
     hibernate:
@@ -51,3 +59,12 @@ futgestor:
     allowed-origins: ${FUTGESTOR_CORS_ALLOWED_ORIGINS:}
   invitation:
     validity: 7d
+  signup: # NOVO
+    validity: 24h # NOVO: validade do link de confirmação
+    retention: 1d # NOVO: quanto tempo guardar pedidos vencidos antes de apagar
+    terms-version: "2026-12" # NOVO: versão dos Termos/Privacidade aceita no cadastro
+    login-path: /login # NOVO: caminho da tela de entrada no front (usado nos e-mails)
+    max-per-ip: 10 # NOVO: pedidos por IP por hora
+    max-per-email: 3 # NOVO: pedidos por e-mail por hora
+  mail: # NOVO
+    from-name: FutGestor # NOVO: nome exibido como remetente

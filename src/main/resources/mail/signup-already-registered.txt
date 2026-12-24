@@ -1,0 +1,8 @@
+Olá, {{name}}!
+
+Alguém (provavelmente você) tentou criar uma conta no FutGestor com este e-mail, mas ele já tem conta. Nada foi alterado.
+
+Entrar: {{link}}
+
+Esqueceu a senha? Na tela de entrada, use "Esqueci minha senha".
+Se não foi você, ignore este e-mail.

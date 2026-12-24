@@ -13,6 +13,8 @@ public interface FootballGroupJpaRepository extends JpaRepository<FootballGroupJ
 
     Optional<FootballGroupJpaEntity> findBySlugAndActiveTrue(String slug);
 
+    boolean existsBySlug(String slug); // NOVO
+
     List<FootballGroupJpaEntity> findByIdInAndActiveTrue(Collection<UUID> ids); // NOVO
 
     @Query("select g.id from FootballGroupJpaEntity g where g.active = true order by g.id")

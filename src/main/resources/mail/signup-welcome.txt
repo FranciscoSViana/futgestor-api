@@ -1,0 +1,8 @@
+Olá, {{name}}!
+
+Seu e-mail foi confirmado e o grupo "{{group}}" já está criado. Você é o gestor.
+Entre e comece pelo cadastro dos jogadores, depois configure a mensalidade e as cobranças:
+
+{{link}}
+
+Qualquer dúvida, é só responder este e-mail.

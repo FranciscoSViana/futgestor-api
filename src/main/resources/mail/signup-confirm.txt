@@ -1,0 +1,8 @@
+Olá, {{name}}!
+
+Recebemos o pedido para criar o seu grupo no FutGestor.
+Para concluir, confirme o seu e-mail neste link (vale por cerca de {{hours}} horas e só pode ser usado uma vez):
+
+{{link}}
+
+Se você não pediu isso, ignore este e-mail: nada será criado.
