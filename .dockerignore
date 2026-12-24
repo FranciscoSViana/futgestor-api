@@ -1,0 +1,14 @@
+.git
+.gitignore
+.idea
+.gradle
+build
+out
+_backup-*
+dev-outbox
+exports
+*.log
+*.md
+!README.md
+.env
+.env.*

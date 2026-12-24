@@ -1,7 +1,7 @@
 # Gradle / ‘build’
 .gradle/
 build/
-out/
+/out/
 !gradle/wrapper/gradle-wrapper.jar
 
 # IDE

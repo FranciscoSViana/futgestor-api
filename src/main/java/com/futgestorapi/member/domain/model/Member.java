@@ -2,6 +2,7 @@ package com.futgestorapi.member.domain.model;
 
 import com.futgestorapi.member.domain.exception.InvalidMemberDataException;
 import com.futgestorapi.member.domain.exception.InvalidMemberStatusTransitionException;
+import com.futgestorapi.member.domain.exception.MemberAlreadyAnonymizedException; // NOVO
 import com.futgestorapi.member.domain.exception.MemberAlreadyLinkedException;
 import com.futgestorapi.shared.domain.model.GroupId;
 
@@ -26,6 +27,7 @@ public record Member(
 
     public static final int NAME_MAX = 120;
     public static final int NOTES_MAX = 500;
+    public static final String ANONYMIZED_NAME = "Membro anonimizado"; // NOVO
 
     public Member {
         Objects.requireNonNull(id, "id");
@@ -82,6 +84,9 @@ public record Member(
     }
 
     public Member reactivate() {
+        if (isAnonymized()) { // NOVO
+            throw new InvalidMemberStatusTransitionException("Membro anonimizado não pode ser reativado."); // NOVO
+        } // NOVO
         if (status != MemberStatus.INACTIVE) {
             throw new InvalidMemberStatusTransitionException("Só um membro inativo pode ser reativado.");
         }
@@ -93,11 +98,30 @@ public record Member(
      */
     public Member linkToUser(UUID userId) {
         Objects.requireNonNull(userId, "userId");
+        if (isAnonymized()) { // NOVO
+            throw new InvalidMemberStatusTransitionException("Membro anonimizado não pode ser vinculado a uma conta."); // NOVO
+        } // NOVO
         if (linkedUserId != null && !linkedUserId.equals(userId)) {
             throw new MemberAlreadyLinkedException();
         }
         return new Member(id, groupId, fullName, phone, position, joinedOn, notes, status, userId);
     }
+
+    /**
+     * Anonimização (LGPD): apaga o que identifica a pessoa (nome, telefone, observações e vínculo com a conta) e
+     * deixa o cadastro inativo. O id, a posição e a data de entrada ficam, para que as cobranças e o histórico
+     * financeiro continuem fechando. Não tem volta.
+     */
+    public Member anonymize() { // NOVO
+        if (isAnonymized()) { // NOVO
+            throw new MemberAlreadyAnonymizedException(); // NOVO
+        } // NOVO
+        return new Member(id, groupId, ANONYMIZED_NAME, null, position, joinedOn, null, MemberStatus.INACTIVE, null); // NOVO
+    } // NOVO
+
+    public boolean isAnonymized() { // NOVO
+        return ANONYMIZED_NAME.equals(fullName); // NOVO
+    } // NOVO
 
     public boolean isActive() {
         return status == MemberStatus.ACTIVE;
